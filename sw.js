@@ -1,5 +1,5 @@
-/* Buscador de oro: guarda la app y los mapas ya vistos para usarlos sin internet */
-const APP = 'oro-app-v5';
+/* Buscador de oro: la app busca primero la versión nueva; sin internet usa la copia guardada */
+const APP = 'oro-app-v6';
 const TILES = 'oro-tiles-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
@@ -15,38 +15,40 @@ self.addEventListener('activate', e => {
   );
 });
 
+function withTimeout(p, ms) {
+  return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
 
-  // Mapa de calles: primero lo guardado, si no hay se pide a internet y se guarda
+  // Mapa de calles: primero lo guardado; si no hay, internet y se guarda
   if (u.hostname === 'tile.openstreetmap.org') {
     e.respondWith(
       caches.open(TILES).then(async c => {
         const hit = await c.match(req);
         if (hit) return hit;
-        try {
-          const r = await fetch(req);
-          if (r.ok) c.put(req, r.clone());
-          return r;
-        } catch (err) {
-          return new Response('', { status: 504 });
-        }
+        try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
+        catch (err) { return new Response('', { status: 504 }); }
       })
     );
     return;
   }
 
-  // La app: responde al instante con lo guardado y se actualiza por detrás
+  // La app: primero internet (4 s), si no responde se usa la copia guardada
   if (u.origin === self.location.origin) {
     e.respondWith(
       caches.open(APP).then(async c => {
-        const hit = await c.match(req, { ignoreSearch: true });
-        const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
-        if (hit) return hit;
-        const r = await net;
-        return r || (await c.match('index.html')) || new Response('Sin conexión', { status: 503 });
+        try {
+          const r = await withTimeout(fetch(req, { cache: 'no-cache' }), 4000);
+          if (r && r.ok) { c.put(req, r.clone()); return r; }
+          throw new Error('bad');
+        } catch (err) {
+          const hit = await c.match(req, { ignoreSearch: true });
+          return hit || (await c.match('index.html')) || new Response('Sin conexión', { status: 503 });
+        }
       })
     );
   }
