@@ -1,5 +1,5 @@
 /* Buscador de oro: guarda la app y los mapas ya vistos para usarlos sin internet */
-const APP = 'oro-app-v3';
+const APP = 'oro-app-v4';
 const TILES = 'oro-tiles-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
