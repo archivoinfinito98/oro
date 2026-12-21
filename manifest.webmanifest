@@ -1,0 +1,26 @@
+{
+ "name": "Buscador de oro",
+ "short_name": "Oro",
+ "lang": "es",
+ "description": "Mapa de probabilidad de oro de Tijuana a El Álamo, con GPS y bitácora.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#1c1915",
+ "theme_color": "#1c1915",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
