@@ -64,6 +64,13 @@ nav button.on{color:var(--gold)}
 .zi .d{font-weight:700;font-size:14px;white-space:nowrap}
 .tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:#e6f4ea;color:var(--ok);margin-left:6px;vertical-align:1px}
 .tag.w{background:#fff1dc;color:#8a4b00}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:0 -14px;padding-left:14px;padding-right:14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;background:#efe9da;font-weight:700;font-size:14px;white-space:nowrap}
+.chips button.on{background:var(--ink);color:var(--gold)}
+.zbar{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:#5d5647;margin:2px 0 4px}
+.zbar button{color:#1a5fb4;font-weight:700;font-size:14px;min-height:40px;padding:0 6px}
+.zi .s{font-size:13px}
 .tg{display:flex;justify-content:space-between;align-items:center;min-height:46px;border-top:1px solid var(--line);width:100%;text-align:left;font-size:15px}
 .tg i{width:46px;height:28px;border-radius:14px;background:#cfc8b6;position:relative;flex:none;transition:background .15s}
 .tg i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
@@ -212,7 +219,7 @@ var maskL=mkLayer(function(i){return MSK[i]===1?[28,28,34]:MSK[i]===2?[20,110,60
 /* ---------- estado y proyección ---------- */
 var cv=$('map'),ctx=cv.getContext('2d');
 var st={lon:LON0+NX*DD/2,lat:LAT0+NY*DD/2,z:9,W:0,H:0,dpr:1,pos:null,compass:null,follow:false,sel:null,tgt:-1,
-  min:cfg('min',4),base:cfg('base',true),mines:cfg('mines',true),smp:cfg('smp',true),trk:cfg('trk',true),tab:'',zs:'score',zf:{nueva:false,n5:false,seg:false,veta:false,placer:false},gps:false};
+  min:cfg('min',4),base:cfg('base',true),mines:cfg('mines',true),smp:cfg('smp',true),trk:cfg('trk',true),tab:'',zp:'rec',zs:'score',zf:{nueva:false,n5:false,seg:false,veta:false,placer:false,ppb:false},gps:false};
 function S(){return 256*Math.pow(2,st.z);}
 function wx(lon){return(lon+180)/360*S();}
 function wy(lat){var r=lat*RAD;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*S();}
@@ -398,32 +405,44 @@ $('bZi').onclick=function(){zoomAt(st.W/2,st.H/2,1);redraw();saveView();};
 $('bZo').onclick=function(){zoomAt(st.W/2,st.H/2,-1);redraw();saveView();};
 $('bAdd').onclick=function(){if(st.pos)addDlg(st.pos);else toast('Activa tu ubicación con ◎ o toca un punto del mapa');};
 
+var PRESETS={rec:{t:'⭐ Recomendadas',zs:'pep',zf:{seg:1,veta:1,ppb:1}},near:{t:'📍 Cerca de mí',zs:'near',zf:{}},pep:{t:'💎 Pepitas',zs:'pep',zf:{}},nueva:{t:'🆕 Nuevas',zs:'score',zf:{nueva:1}},all:{t:'Todas',zs:'score',zf:{}}};
+function applyPreset(k){var p=PRESETS[k];st.zp=k;st.zs=p.zs;var F=st.zf;for(var q in F)F[q]=!!p.zf[q];}
+function zWhy(z){var w=[];if(z.nV)w.push(z.nV+' veta'+(z.nV>1?'s':'')+' cerca');if(z.nP)w.push(z.nP+' placer'+(z.nP>1?'es':'')+' cerca');if(z.mx>=15)w.push('arroyo con '+z.mx+' ppb');if(z.nueva)w.push('sin mina registrada');
+  return w.length?w.join(' · '):'solo roca y química favorables';}
 function renderZ(){var P=st.pos,F=st.zf,list=ZON.slice();
   if(F.nueva)list=list.filter(function(z){return z.nueva;});
   if(F.n5)list=list.filter(function(z){return z.lv===5;});
   if(F.seg)list=list.filter(function(z){return !z.warn;});
   if(F.veta)list=list.filter(function(z){return z.nV>0;});
   if(F.placer)list=list.filter(function(z){return z.nP>0;});
+  if(F.ppb)list=list.filter(function(z){return z.mx>=40||z.nP>0;});
   if(P)list.forEach(function(z){z.d=dist(P.lat,P.lon,z.lat,z.lon);});
   if(st.zs==='near'&&P)list.sort(function(a,b){return a.d-b.d;});
   else if(st.zs==='size')list.sort(function(a,b){return b.km2-a.km2;});
   else if(st.zs==='pep')list.sort(function(a,b){return b.pep-a.pep||b.score-a.score;});
   else if(st.zs==='au')list.sort(function(a,b){return b.mx-a.mx||b.score-a.score;});
-  var h='<h2>Zonas por explorar</h2><p>'+list.length+' de '+ZON.length+' zonas de nivel 4 y 5 fuera de concesiones.</p>';
-  h+='<h3>Ordenar por</h3><div class="seg" id="zS">';
-  [['score','Puntaje'],['near','Cerca de mí'],['pep','Pepitas'],['au','Oro en arroyo'],['size','Tamaño']].forEach(function(o){h+='<button data-s="'+o[0]+'"'+(st.zs===o[0]?' class="on"':'')+'>'+o[1]+'</button>';});
-  h+='</div><h3>Filtros</h3>';
-  [['nueva','Solo zonas nuevas (sin mina a menos de 1.5 km)'],['n5','Solo nivel 5'],['seg','Sin aviso de precaución'],['veta','Con veta de oro a menos de 2.5 km'],['placer','Con placer registrado a menos de 2.5 km']].forEach(function(o){h+='<button class="tg'+(F[o[0]]?' on':'')+'" data-f="'+o[0]+'">'+o[1]+'<i></i></button>';});
-  if(!list.length)h+='<p>Ninguna zona cumple todos los filtros.</p>';
-  list.slice(0,80).forEach(function(z){var det=z.ref+' · '+z.km2.toFixed(1)+' km²';
-    if(z.nV||z.nP)det+=' · '+(z.nV?z.nV+' veta'+(z.nV>1?'s':''):'')+(z.nV&&z.nP?' y ':'')+(z.nP?z.nP+' placer'+(z.nP>1?'es':''):'')+' cerca';
-    if(z.mx)det+=' · arroyo hasta '+z.mx+' ppb';
-    if(!z.nueva)det+=' · mina '+z.mine.n+' a '+fmtD(z.dm);
-    h+='<button class="zi" data-z="'+z.id+'"><span class="n" style="background:'+LV[z.lv].h+'">'+z.lv+'</span><span class="t">Zona '+z.id+(z.nueva?'<span class="tag">NUEVA</span>':'')+(z.pep>=6?'<span class="tag" style="background:#fde2ec;color:#c2185b">PEPITAS</span>':'')+(z.warn?'<span class="tag w">PRECAUCIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(z.d):'')+'</span><span class="s">'+esc(det)+'</span></button>';});
+  else list.sort(function(a,b){return b.score-a.score;});
+  var h='<h2>Zonas por explorar</h2><div class="chips">';
+  for(var k in PRESETS)h+='<button data-p="'+k+'"'+(st.zp===k?' class="on"':'')+'>'+PRESETS[k].t+'</button>';
+  var nf=0;for(var q in F)if(F[q])nf++;
+  h+='</div><div class="zbar"><span>'+list.length+' de '+ZON.length+' zonas · nivel 4 y 5, sin concesión</span><button id="zAdj">Ajustar'+(nf?' ('+nf+')':'')+' ▾</button></div>';
+  if(st.zp==='rec')h+='<p style="margin:0 0 6px;color:#5d5647">Veta de oro a menos de 2.5 km, arroyo con 40 ppb o más (o placer), sin aviso de precaución.</p>';
+  if(!list.length)h+='<p>Ninguna zona cumple. Toca "Ajustar" y quita algún filtro.</p>';
+  list.slice(0,80).forEach(function(z){h+='<button class="zi" data-z="'+z.id+'"><span class="n" style="background:'+LV[z.lv].h+'">'+z.lv+'</span><span class="t">Zona '+z.id+(z.pep>=6?'<span class="tag" style="background:#fde2ec;color:#c2185b">PEPITAS</span>':'')+(z.warn?'<span class="tag w">PRECAUCIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(z.d):'')+'</span><span class="s">'+esc(z.ref)+' · '+z.km2.toFixed(1)+' km²<br>'+esc(zWhy(z))+'</span></button>';});
   var e=$('shZ');e.innerHTML=h;
-  Array.prototype.forEach.call(e.querySelectorAll('#zS button'),function(b){b.onclick=function(){if(b.dataset.s==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}st.zs=b.dataset.s;renderZ();};});
-  Array.prototype.forEach.call(e.querySelectorAll('[data-f]'),function(b){b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];renderZ();};});
+  Array.prototype.forEach.call(e.querySelectorAll('.chips button'),function(b){b.onclick=function(){if(b.dataset.p==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}applyPreset(b.dataset.p);renderZ();};});
+  $('zAdj').onclick=adjDlg;
   Array.prototype.forEach.call(e.querySelectorAll('.zi'),function(b){b.onclick=function(){var z=ZON[+b.dataset.z-1];setTab('');st.follow=false;updLoc();goTo(z.lat,z.lon,13);select(z.lat,z.lon);};});}
+function adjDlg(){var F=st.zf,h='<h2>Ajustar lista</h2><h3 style="font-size:14px;margin:10px 0 4px;color:#6a6252">ORDENAR POR</h3><div class="seg" id="aS">';
+  [['score','Puntaje'],['near','Cerca de mí'],['pep','Pepitas'],['au','Oro en arroyo'],['size','Tamaño']].forEach(function(o){h+='<button data-s="'+o[0]+'"'+(st.zs===o[0]?' class="on"':'')+'>'+o[1]+'</button>';});
+  h+='</div><h3 style="font-size:14px;margin:14px 0 0;color:#6a6252">MOSTRAR SOLO</h3>';
+  [['seg','Sin aviso de precaución'],['veta','Con veta de oro a menos de 2.5 km'],['ppb','Arroyo con 40 ppb o más (o placer)'],['placer','Con placer registrado cerca'],['nueva','Zonas nuevas (sin mina a menos de 1.5 km)'],['n5','Solo nivel 5']].forEach(function(o){h+='<button class="tg'+(F[o[0]]?' on':'')+'" data-f="'+o[0]+'">'+o[1]+'<i></i></button>';});
+  h+='<div class="btns"><button class="btn" id="aR">Quitar filtros</button><button class="btn pri" id="aOk">Ver zonas</button></div>';
+  modal(h);
+  Array.prototype.forEach.call($('mbox').querySelectorAll('#aS button'),function(b){b.onclick=function(){if(b.dataset.s==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}st.zs=b.dataset.s;st.zp='';adjDlg();};});
+  Array.prototype.forEach.call($('mbox').querySelectorAll('[data-f]'),function(b){b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];st.zp='';adjDlg();};});
+  $('aR').onclick=function(){for(var q in F)F[q]=false;st.zp='';adjDlg();};
+  $('aOk').onclick=function(){closeModal();renderZ();};}
 
 function csv(){function q(s){return'"'+String(s==null?'':s).replace(/"/g,'""')+'"';}
   return'fecha,lat,lon,precision_m,tipo,nivel_mapa,nota\n'+LOG.map(function(r){return[r.t,r.lat.toFixed(6),r.lon.toFixed(6),r.acc==null?'':Math.round(r.acc),q(tp(r.k)[1]),r.lv,q(r.n)].join(',');}).join('\n');}
@@ -463,7 +482,7 @@ function renderM(){
   h+='<span style="background:#ebe4d2"></span><div><b>0</b> · Bajo o sin datos</div><span style="background:#55555a"></span><div>Concesión minera registrada</div><span style="background:#4f8f6a"></span><div>Área natural protegida</div><span style="background:#1c1915;border-radius:0;transform:rotate(45deg) scale(.7)"></span><div>Mina de oro en veta</div><span style="background:#ffd54a;border-radius:50%"></span><div>Placer de oro</div><span style="background:#1565c0;border-radius:50%"></span><div>Arroyo con oro medido (ppb)</div></div>';
   h+='<h3>Etiqueta PEPITAS</h3><p>Sale cuando la zona tiene vetas o placeres registrados a menos de 2.5 km y arroyos con oro alto cerca: ahí el oro suele ser más grueso. Es una pista, no una medición.</p><h3>Cómo se calculó</h3><p>Cada celda mide unos 500 m. El nivel combina dos datos oficiales del Servicio Geológico Mexicano: la química de 1,240 muestras de arroyo (oro y sus acompañantes: arsénico, tungsteno, bismuto, antimonio, telurio, plata) y la cercanía a roca metamórfica, que es donde se formaron las vetas.</p><p>Prueba: de 124 minas de oro conocidas, el 48% cae en celdas de nivel 3 a 5, que ocupan el 13% del área con datos. Es casi 4 veces mejor que buscar al azar, pero no es garantía.</p><p>Todavía no incluye relieve, imágenes de satélite ni magnetometría.</p>';
   h+='<h3>Avisos</h3><p><b>Ley.</b> Extraer minerales sin ser titular de la concesión está penado por la Ley de Minería. Las concesiones son de CartoMinMex al '+D.FECHA+' y están redondeadas a celdas de 500 m: confirma el punto exacto en CartoMinMex. Pide permiso al dueño o al ejido. Esto no es asesoría legal.</p><p><b>Seguridad.</b> Solo se revisó Ojos Negros, Real del Castillo, Sierra de Juárez y el acceso a El Álamo (dic 2026). El resto del mapa no tiene revisión. Ve acompañado, de día y avisa a alguien.</p><p><b>GPS.</b> Funciona sin señal de celular, con la app abierta y la pantalla encendida.</p>';
-  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex y Secretaría de Economía, CartoMinMex. Mapa de calles © OpenStreetMap. Versión 1.1 · '+D.FECHA+'</p>';
+  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex y Secretaría de Economía, CartoMinMex. Mapa de calles © OpenStreetMap. Versión 1.2 · '+D.FECHA+'</p>';
   var e=$('shM');e.innerHTML=h;
   Array.prototype.forEach.call($('mMin').querySelectorAll('button'),function(b){b.onclick=function(){st.min=+b.dataset.v;setCfg('min',st.min);lastCell=-2;updTop();redraw();renderM();};});
   function bind(id,key,after){$(id).onclick=function(){st[key]=!st[key];setCfg(key,st[key]);if(after)after();redraw();renderM();};}
@@ -477,6 +496,7 @@ function intro(){modal('<h2>Buscador de oro</h2><p>Mapa de probabilidad de oro d
 
 /* ---------- inicio ---------- */
 window.addEventListener('resize',resize);
+applyPreset('rec');
 (function(){st.W=window.innerWidth;st.H=window.innerHeight;var v=cfg('view',null);
   if(v){st.lat=v[0];st.lon=v[1];st.z=v[2];}
   else{var zw=Math.log(st.W/(NX*DD/360*256))/Math.LN2,zh=Math.log((st.H-220)/((NY*DD)/Math.cos(32*RAD)/360*256))/Math.LN2;st.z=Math.max(7.5,Math.min(zw,zh)-0.05);}
