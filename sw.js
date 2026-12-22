@@ -1,5 +1,5 @@
 /* Buscador de oro: la app busca primero la versión nueva; sin internet usa la copia guardada */
-const APP = 'oro-app-v7';
+const APP = 'oro-app-v8';
 const TILES = 'oro-tiles-v1';
 const SHELL = ['./', 'index.html', 'relieve.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 

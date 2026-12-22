@@ -222,6 +222,30 @@ if(REL){
   CUE=REL.cuencas.map(function(c){var set={},a=0;if(c.cells){c.cells.split(',').forEach(function(d){if(d==='')return;a+=parseInt(d,36);set[a]=1;});}return{au:c.au,lat:c.lat,lon:c.lon,km2:c.km2,set:set};});
   CUE.forEach(function(c){c.minas=MIN.filter(function(m){var i=cellAt(m.lat,m.lon);return i>=0&&c.set[i];});});
 }
+/* ---------- mejores lugares ---------- */
+var BEST=[],PLANES=[];
+if(REL){
+  TRP.forEach(function(t){var i=cellAt(t.lat,t.lon),L=i<0?0:LEV[i],mk=i<0?0:MSK[i],why=[],sc=t.sc;
+    why.push(tyName(t.ty)+(t.cal==='Muy buena'?' fuerte':''));
+    var dv=1e9,vn='',dp=1e9,pn='';MIN.forEach(function(m){var d=dist(t.lat,t.lon,m.lat,m.lon);if(m.t==='P'){if(d<dp){dp=d;pn=m.n;}}else if(d<dv){dv=d;vn=m.n;}});
+    if(dv<=1){sc+=1;why.push('veta '+vn+' a '+fmtD(dv));}else if(dv<=2.5){sc+=0.5;why.push('veta '+vn+' a '+fmtD(dv));}
+    if(dp<=1.5){sc+=1;why.push('placer '+pn+' a '+fmtD(dp));}
+    var mx=0;SMP.forEach(function(q){if(dist(t.lat,t.lon,q.lat,q.lon)<=3&&q.au>mx)mx=q.au;});
+    if(mx>=40){sc+=1;why.push('arroyo con '+mx+' ppb cerca');}else if(mx>=15){sc+=0.5;why.push('arroyo con '+mx+' ppb cerca');}
+    if(L===5){sc+=1;why.push('nivel 5');}else if(L===4){sc+=0.6;why.push('nivel 4');}else if(L===3){sc+=0.3;why.push('nivel 3');}
+    if(t.km2>50){sc-=0.5;why.push('río grande, oro más disperso');}
+    t.conc=mk===1;t.anp=mk===2;t.warn=caution(t.lat,t.lon);
+    if(t.conc)sc-=3;if(t.anp)sc-=3;if(t.warn)sc-=0.8;
+    t.fin=sc;t.why=why.join(' · ');});
+  BEST=TRP.filter(function(t){return !t.conc&&!t.anp;}).sort(function(a,b){return b.fin-a.fin;}).slice(0,20);
+  BEST.forEach(function(t,i){t.rank=i+1;});
+  // planes de un día: grupos de lugares a menos de 4 km entre sí
+  var pool=TRP.filter(function(t){return !t.conc&&!t.anp;}).sort(function(a,b){return b.fin-a.fin;}).slice(0,60),used={};
+  for(var k=0;k<pool.length&&PLANES.length<4;k++){var a=pool[k];if(used[a.id])continue;var g=[a];used[a.id]=1;
+    for(var j=0;j<pool.length&&g.length<4;j++){var b=pool[j];if(used[b.id])continue;if(dist(a.lat,a.lon,b.lat,b.lon)<=4){g.push(b);used[b.id]=1;}}
+    g.sort(function(x,y){return dist(a.lat,a.lon,x.lat,x.lon)-dist(a.lat,a.lon,y.lat,y.lon);});
+    var pl=nearest(PLC,a.lat,a.lon);PLANES.push({g:g,ref:pl.d<1.5?'En '+pl.o.n:fmtD(pl.d)+' al '+card(brg(pl.o.lat,pl.o.lon,a.lat,a.lon))+' de '+pl.o.n,warn:g.some(function(x){return x.warn;})});}
+}
 var SLQ=REL?rle(REL.slQ,N):null, ACQ=REL?rle(REL.acQ,N):null, TRQ=REL?rle(REL.trQ,N):null;
 var ACT=['sin arroyo grande','arroyo chico (0.5–2 km²)','arroyo mediano (2–10 km²)','arroyo grande (10–50 km²)','río o arroyo principal (más de 50 km²)'];
 function tyName(t){return t==='q'?'quiebre de pendiente':t==='c'?'confluencia':'quiebre y confluencia';}
@@ -316,6 +340,9 @@ function draw(){
   if(st.traps&&REL&&st.z>=10.5){for(i=0;i<TRP.length;i++){var tr=TRP[i];if(st.z<12.5&&tr.sc<2.3)continue;px=sx(tr.lon);py=sy(tr.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
     ctx.beginPath();ctx.moveTo(px-6,py-6);ctx.lineTo(px+6,py-6);ctx.lineTo(px,py+6);ctx.closePath();ctx.fillStyle=tr.sc>=3?'#d84315':tr.sc>=2.3?'#f4511e':'#ff8a65';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
     if(st.z>=14)label('Trampa '+tr.id,px+8,py+4,'#bf360c',11);}}
+  if(st.traps&&REL&&st.z>=9){for(i=BEST.length-1;i>=0;i--){var bt=BEST[i];px=sx(bt.lon);py=sy(bt.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
+    ctx.beginPath();ctx.arc(px,py,11,0,6.283);ctx.fillStyle='#ffd54a';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#1c1915';ctx.stroke();
+    ctx.font='800 12px system-ui,-apple-system,sans-serif';ctx.textAlign='center';ctx.fillStyle='#1c1915';ctx.fillText(String(bt.rank),px,py+4.5);}}
   if(st.smp){for(i=0;i<SMP.length;i++){var s=SMP[i],px=sx(s.lon),py=sy(s.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
     var rr=s.au>=100?7:s.au>=40?6:s.au>=20?5:4;ctx.beginPath();ctx.arc(px,py,rr,0,6.283);ctx.fillStyle='#1565c0';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
     if(st.z>=11.5)label(s.au+' ppb',px+rr+3,py+4,'#0d3c78',11);}}
@@ -371,6 +398,7 @@ cv.addEventListener('wheel',function(e){e.preventDefault();zoomAt(e.clientX,e.cl
 function tap(x,y){if(st.tab){setTab('');return;}
   if(st.picks){var bp=26,bk=null;for(var q=0;q<PICK.length;q++){var pk=PICK[q],dq=Math.hypot(sx(pk.lon)-x,sy(pk.lat)-(y+27));if(dq<bp){bp=dq;bk=pk;}}
     if(bk){select(bk.lat,bk.lon,null,bk);return;}}
+  if(st.traps&&REL&&st.z>=9){var bb=18,bk=null;for(var q6=0;q6<BEST.length;q6++){var d6=Math.hypot(sx(BEST[q6].lon)-x,sy(BEST[q6].lat)-y);if(d6<bb){bb=d6;bk=BEST[q6];}}if(bk){select(bk.lat,bk.lon,null,null,bk);return;}}
   if(st.traps&&REL&&st.z>=10.5){var bt=16,tk=null;for(var q2=0;q2<TRP.length;q2++){var tr=TRP[q2];if(st.z<12.5&&tr.sc<2.3)continue;var dt=Math.hypot(sx(tr.lon)-x,sy(tr.lat)-y);if(dt<bt){bt=dt;tk=tr;}}
     if(tk){select(tk.lat,tk.lon,null,null,tk);return;}}
   if(st.smp&&REL){var bc=16,ck=-1;for(var q3=0;q3<CUE.length;q3++){var cu=CUE[q3];var dc=Math.hypot(sx(cu.lon)-x,sy(cu.lat)-y);if(dc<bc){bc=dc;ck=q3;}}
@@ -383,6 +411,7 @@ function tap(x,y){if(st.tab){setTab('');return;}
 function gmDir(lat,lon){return'https://www.google.com/maps/dir/?api=1&destination='+lat.toFixed(6)+','+lon.toFixed(6);}
 function gmSat(lat,lon){return'https://www.google.com/maps/@?api=1&map_action=map&center='+lat.toFixed(6)+','+lon.toFixed(6)+'&zoom=17&basemap=satellite';}
 function select(lat,lon,z,pk,tr,cu){st.sel={lat:lat,lon:lon};if(!cu)st.selCue=-1;var i=cellAt(lat,lon),h='<button class="x" id="pX" aria-label="Cerrar">×</button>';
+  if(tr&&tr.rank)h+='<div class="row" style="background:#fff3c4;border-radius:8px;padding:6px 8px"><b>🥇 Lugar '+tr.rank+' de 20 en todo el mapa</b><br><span style="font-size:13px">'+esc(tr.why)+'</span></div>';
   if(tr)h+='<div class="row"><b>🪤 Trampa '+tr.id+' · '+tr.cal+'</b> · '+tyName(tr.ty)+'<br><span style="color:#5d5647;font-size:13px">El arroyo baja con '+tr.su+'% de pendiente y aquí se aplana a '+tr.sdn+'%: el agua pierde fuerza y suelta el oro.'+(tr.ty!=='q'?' Además se le une otro arroyo.':'')+' Cuenca de '+tr.km2+' km².'+(tr.src?' Fuente río arriba: '+esc(tr.src)+' a '+fmtD(tr.sd/1000)+'.':' Sin veta ni muestra alta registrada río arriba; está aquí por la roca y la química de la zona.')+'</span></div>';
   if(cu)h+='<div class="row"><b>💧 Muestra de '+cu.au+' ppb</b> · cuenca de '+cu.km2+' km² (marcada en azul)<br><span style="color:#5d5647;font-size:13px">El oro de esta muestra viene de esa cuenca. '+(cu.minas.length?'Dentro hay '+cu.minas.length+' mina'+(cu.minas.length>1?'s':'')+' registrada'+(cu.minas.length>1?'s':'')+': '+esc(cu.minas.map(function(m){return m.n;}).slice(0,5).join(', '))+'.':'No hay ninguna veta registrada dentro: el oro puede venir de una veta que nadie ha encontrado.')+' Busca río arriba del punto, en roca firme.</span></div>';
   if(pk)h+='<div class="row"><b>🎯 '+(PICK.indexOf(pk)+1)+'. '+esc(pk.n)+'</b> · probabilidad '+pk.pr+'<br><span style="color:#5d5647;font-size:13px">'+esc(pk.por)+'</span></div>';
@@ -483,7 +512,7 @@ var PICK=[
 {n:'Valle de Guadalupe, lado este',lat:32.0243,lon:-116.5176,pr:'10–20%',oro:'Solo oro fino (polvo)',por:'57 ppb sin veta registrada a menos de 10 km: oro de origen desconocido. Es lo más cercano a Ensenada y Tijuana con señal real.',her:'Batea para ver si vale la pena'},
 {n:'El Álamo',lat:31.6144,lon:-116.1112,pr:'40–60%',oro:'Pepitas: aquí empezó la fiebre de 1888 por oro grueso',por:'La muestra más alta del mapa (331 ppb) y 4 vetas cerca. Pero el acceso pasa por Valle de la Trinidad, con violencia en 2026, y hay concesiones alrededor. Para después.',her:'Detector; batea en grietas',warn:1}
 ];
-var PRESETS={picks:{t:'🎯 Puntos de Claude',zs:'score',zf:{}},traps:{t:'🪤 Trampas',zs:'score',zf:{}},rec:{t:'⭐ Recomendadas',zs:'pep',zf:{veta:1,ppb:1}},near:{t:'📍 Cerca de mí',zs:'near',zf:{}},pep:{t:'💎 Pepitas',zs:'pep',zf:{}},nueva:{t:'🆕 Nuevas',zs:'score',zf:{nueva:1}},all:{t:'Todas',zs:'score',zf:{}}};
+var PRESETS={best:{t:'🥇 Mejores lugares',zs:'score',zf:{}},picks:{t:'🎯 Puntos de Claude',zs:'score',zf:{}},traps:{t:'🪤 Trampas',zs:'score',zf:{}},rec:{t:'⭐ Recomendadas',zs:'pep',zf:{veta:1,ppb:1}},near:{t:'📍 Cerca de mí',zs:'near',zf:{}},pep:{t:'💎 Pepitas',zs:'pep',zf:{}},nueva:{t:'🆕 Nuevas',zs:'score',zf:{nueva:1}},all:{t:'Todas',zs:'score',zf:{}}};
 function applyPreset(k){var p=PRESETS[k];st.zp=k;st.zs=p.zs;var F=st.zf;for(var q in F)F[q]=!!p.zf[q];}
 function goldType(lat,lon,i){var dv=1e9,dp=1e9,mx=0,m,d;
   for(var k=0;k<MIN.length;k++){m=MIN[k];d=dist(lat,lon,m.lat,m.lon);if(m.t==='P'){if(d<dp)dp=d;}else if(d<dv)dv=d;}
@@ -514,7 +543,19 @@ function renderZ(){var P=st.pos,F=st.zf,list=ZON.slice();
   var h='<h2>Zonas por explorar</h2><div class="chips">';
   for(var k in PRESETS)h+='<button data-p="'+k+'"'+(st.zp===k?' class="on"':'')+'>'+PRESETS[k].t+'</button>';
   var nf=0;for(var q in F)if(F[q])nf++;
-  h+='</div><div class="zbar"><span>'+(st.zp==='traps'?TRP.length+' trampas':st.zp==='picks'?PICK.length+' puntos':list.length+' de '+ZON.length+' zonas de nivel 4 y 5')+'</span><button id="zAdj">Ajustar'+(nf?' ('+nf+')':'')+' ▾</button></div>';
+  h+='</div><div class="zbar"><span>'+(st.zp==='best'?'20 mejores · '+PLANES.length+' planes':st.zp==='traps'?TRP.length+' trampas':st.zp==='picks'?PICK.length+' puntos':list.length+' de '+ZON.length+' zonas de nivel 4 y 5')+'</span><button id="zAdj">Ajustar'+(nf?' ('+nf+')':'')+' ▾</button></div>';
+  if(st.zp==='best'&&REL){
+    h+='<p style="margin:0 0 6px;color:#5d5647">Los 20 lugares con mejor puntaje total: trampa del arroyo + veta cerca + oro medido + nivel, sin concesión. Es por dónde empezar; la grieta exacta la encuentras con la batea.</p>';
+    h+='<h3>Planes de un día</h3>';
+    PLANES.forEach(function(pl,q){h+='<div style="border:1px solid #ddd5c3;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Día '+(q+1)+' · '+esc(pl.ref)+'</b>'+(pl.warn?'<span class="tag w">PRECAUCIÓN</span>':'')+'<ol style="margin:4px 0 0;padding-left:20px;font-size:14px">'+pl.g.map(function(t){return'<li>'+(t.rank?'Lugar '+t.rank+' · ':'')+'Trampa '+t.id+' · '+t.cal+' <span style="color:#5d5647">'+t.lat.toFixed(5)+', '+t.lon.toFixed(5)+'</span></li>';}).join('')+'</ol><div class="btns" style="margin-top:6px"><button class="btn" data-pl="'+q+'">Ver en el mapa</button></div></div>';});
+    h+='<h3>Los 20 mejores</h3>';
+    BEST.forEach(function(t){h+='<button class="zi" data-bt="'+(t.id-1)+'"><span class="n" style="background:#ffd54a;color:#1c1915">'+t.rank+'</span><span class="t">Trampa '+t.id+' · '+t.cal+(t.warn?'<span class="tag w">PRECAUCIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(dist(P.lat,P.lon,t.lat,t.lon)):'')+'</span><span class="s">'+esc(t.why)+'<br>'+t.lat.toFixed(5)+', '+t.lon.toFixed(5)+'</span></button>';});
+    var e2=$('shZ');e2.innerHTML=h;
+    Array.prototype.forEach.call(e2.querySelectorAll('.chips button'),function(b){b.onclick=function(){if(b.dataset.p==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}applyPreset(b.dataset.p);renderZ();};});
+    $('zAdj').onclick=adjDlg;
+    Array.prototype.forEach.call(e2.querySelectorAll('[data-bt]'),function(b){b.onclick=function(){var t=TRP[+b.dataset.bt];setTab('');st.follow=false;updLoc();goTo(t.lat,t.lon,14.5);select(t.lat,t.lon,null,null,t);};});
+    Array.prototype.forEach.call(e2.querySelectorAll('[data-pl]'),function(b){b.onclick=function(){var pl=PLANES[+b.dataset.pl],a=pl.g[0];setTab('');st.follow=false;updLoc();goTo(a.lat,a.lon,12.5);select(a.lat,a.lon,null,null,a);};});
+    return;}
   if(st.zp==='traps'&&REL){var tl=TRP.slice();if(P){tl.forEach(function(t){t.d=dist(P.lat,P.lon,t.lat,t.lon);});if(st.zs==='near')tl.sort(function(a,b){return a.d-b.d;});}
     h+='<div class="seg"><button data-ts="score"'+(st.zs!=='near'?' class="on"':'')+'>Mejores</button><button data-ts="near"'+(st.zs==='near'?' class="on"':'')+'>Más cerca de mí</button></div><p style="margin:0 0 6px;color:#5d5647">Lugares del arroyo donde el agua pierde fuerza y suelta el oro (quiebres de pendiente y confluencias), calculados con el relieve y a menos de 5 km río abajo de una veta o muestra alta. Son '+TRP.length+'.</p>';
     tl.slice(0,60).forEach(function(t){var pw=caution(t.lat,t.lon),ci=cellAt(t.lat,t.lon);h+='<button class="zi" data-tr="'+(t.id-1)+'"><span class="n" style="background:'+(t.sc>=3?'#d84315':t.sc>=2.3?'#f4511e':'#ff8a65')+'">'+t.id+'</span><span class="t">Trampa '+t.id+' · '+t.cal+(pw?'<span class="tag w">PRECAUCIÓN</span>':'')+(ci>=0&&MSK[ci]===1?'<span class="tag" style="background:#fbe9e7;color:#b3261e">CONCESIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(t.d):'')+'</span><span class="s">'+tyName(t.ty)+' · cuenca '+t.km2+' km² · '+(t.src?esc(t.src)+' a '+fmtD(t.sd/1000)+' río arriba':'sin fuente registrada')+'</span></button>';});
@@ -584,10 +625,10 @@ function renderM(){
   h+='<h3>Teléfono</h3><div class="btns"><button class="btn" id="mC">Activar brújula</button><button class="btn" id="mW">'+(cfg('wake',false)?'Pantalla: siempre encendida':'Mantener pantalla encendida')+'</button></div><div class="btns"><button class="btn dan" id="mTc">Borrar recorrido</button></div>';
   h+='<h3>Leyenda</h3><div class="lg">';
   for(var i=5;i>=1;i--)h+='<span style="background:'+LV[i].h+'"></span><div><b>'+i+' · '+LV[i].t+'</b></div>';
-  h+='<span style="background:#ebe4d2"></span><div><b>0</b> · Bajo o sin datos</div><span style="background:#f4511e;clip-path:polygon(0 0,100% 0,50% 100%)"></span><div>Trampa de oro: quiebre de pendiente o confluencia (más oscuro = mejor)</div><span style="background:#1565c0;height:4px;border-radius:2px;align-self:center"></span><div>Arroyo calculado del relieve (más grueso = más cuenca)</div><span style="background:rgba(21,101,192,.3);border:1px solid #1565c0"></span><div>Cuenca de una muestra: de ahí viene su oro (toca el punto azul)</div><span style="background:#1c1915;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.85)"></span><div>Punto recomendado por Claude (numerado por probabilidad)</div><span style="background:#e0a82e;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></span><div>Zona recomendada: veta cerca y arroyo con 40 ppb o más (o placer); en rojo si está en concesión</div><span style="background:#55555a"></span><div>Concesión minera registrada</div><span style="background:#4f8f6a"></span><div>Área natural protegida</div><span style="background:#1c1915;border-radius:0;transform:rotate(45deg) scale(.7)"></span><div>Mina de oro en veta</div><span style="background:#ffd54a;border-radius:50%"></span><div>Placer de oro</div><span style="background:#1565c0;border-radius:50%"></span><div>Arroyo con oro medido (ppb)</div></div>';
+  h+='<span style="background:#ebe4d2"></span><div><b>0</b> · Bajo o sin datos</div><span style="background:#ffd54a;border-radius:50%;border:2px solid #1c1915"></span><div>Mejores lugares (1 a 20): puntaje total de trampa, veta, química y nivel</div><span style="background:#f4511e;clip-path:polygon(0 0,100% 0,50% 100%)"></span><div>Trampa de oro: quiebre de pendiente o confluencia (más oscuro = mejor)</div><span style="background:#1565c0;height:4px;border-radius:2px;align-self:center"></span><div>Arroyo calculado del relieve (más grueso = más cuenca)</div><span style="background:rgba(21,101,192,.3);border:1px solid #1565c0"></span><div>Cuenca de una muestra: de ahí viene su oro (toca el punto azul)</div><span style="background:#1c1915;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.85)"></span><div>Punto recomendado por Claude (numerado por probabilidad)</div><span style="background:#e0a82e;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></span><div>Zona recomendada: veta cerca y arroyo con 40 ppb o más (o placer); en rojo si está en concesión</div><span style="background:#55555a"></span><div>Concesión minera registrada</div><span style="background:#4f8f6a"></span><div>Área natural protegida</div><span style="background:#1c1915;border-radius:0;transform:rotate(45deg) scale(.7)"></span><div>Mina de oro en veta</div><span style="background:#ffd54a;border-radius:50%"></span><div>Placer de oro</div><span style="background:#1565c0;border-radius:50%"></span><div>Arroyo con oro medido (ppb)</div></div>';
   h+='<h3>Relieve y trampas</h3><p>Con el modelo de elevación (SRTM, 65 m por pixel) calculé hacia dónde escurre cada punto, los arroyos y sus cuencas. Una trampa es un tramo del arroyo donde la pendiente cae a la mitad o se junta otro arroyo: ahí el agua pierde fuerza y suelta el oro. Solo se marcan las que están a menos de 5 km río abajo de una veta, placer o muestra alta, o en celdas de nivel 3 o más. "Muy buena" = quiebre fuerte con fuente a menos de 2 km. Al tocar un punto azul se pinta su cuenca: todo el oro de esa muestra viene de ahí.</p><p>Con el GPS, el panel de arriba te dice la trampa más cercana y tu altitud. No incluye el ancho del cauce ni la roca del fondo: eso lo ves tú en el lugar.</p><h3>Oro esperado</h3><p>En la ficha de cada punto, "Oro esperado" es una estimación según la distancia a la veta más cercana, los placeres y el oro medido en arroyos: pegado a la veta el oro es grueso (granos, pepitas chicas, cuarzo con oro); río abajo se vuelve hojuelas y polvo. No es una medición.</p><h3>Estrellas y etiquetas</h3><p>Las estrellas marcan las zonas de nivel 4 o 5 con veta de oro a menos de 2.5 km y arroyo con 40 ppb o más (o placer registrado). Una zona puede estar dentro de una concesión o tener aviso de precaución: se indica con etiqueta, pero no se oculta.</p><h3>Etiqueta PEPITAS</h3><p>Sale cuando la zona tiene vetas o placeres registrados a menos de 2.5 km y arroyos con oro alto cerca: ahí el oro suele ser más grueso. Es una pista, no una medición.</p><h3>Cómo se calculó</h3><p>Cada celda mide unos 500 m. El nivel combina dos datos oficiales del Servicio Geológico Mexicano: la química de 1,240 muestras de arroyo (oro y sus acompañantes: arsénico, tungsteno, bismuto, antimonio, telurio, plata) y la cercanía a roca metamórfica, que es donde se formaron las vetas.</p><p>Prueba: de 124 minas de oro conocidas, el 48% cae en celdas de nivel 3 a 5, que ocupan el 13% del área con datos. Es casi 4 veces mejor que buscar al azar, pero no es garantía.</p><p>Todavía no incluye relieve, imágenes de satélite ni magnetometría.</p>';
   h+='<h3>Avisos</h3><p><b>Ley.</b> Extraer minerales sin ser titular de la concesión está penado por la Ley de Minería. Las concesiones son de CartoMinMex al '+D.FECHA+' y están redondeadas a celdas de 500 m: confirma el punto exacto en CartoMinMex. Pide permiso al dueño o al ejido. Esto no es asesoría legal.</p><p><b>Seguridad.</b> Solo se revisó Ojos Negros, Real del Castillo, Sierra de Juárez y el acceso a El Álamo (dic 2026). El resto del mapa no tiene revisión. Ve acompañado, de día y avisa a alguien.</p><p><b>GPS.</b> Funciona sin señal de celular, con la app abierta y la pantalla encendida.</p>';
-  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex, Secretaría de Economía (CartoMinMex) y elevación SRTM vía Mapzen/AWS Terrain Tiles. Mapa de calles © OpenStreetMap. Versión 2.0 · '+D.FECHA+'</p>';
+  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex, Secretaría de Economía (CartoMinMex) y elevación SRTM vía Mapzen/AWS Terrain Tiles. Mapa de calles © OpenStreetMap. Versión 2.1 · '+D.FECHA+'</p>';
   var e=$('shM');e.innerHTML=h;
   Array.prototype.forEach.call($('mMin').querySelectorAll('button'),function(b){b.onclick=function(){st.min=+b.dataset.v;setCfg('min',st.min);lastCell=-2;updTop();redraw();renderM();};});
   function bind(id,key,after){$(id).onclick=function(){st[key]=!st[key];setCfg(key,st[key]);if(after)after();redraw();renderM();};}
@@ -601,7 +642,7 @@ function intro(){modal('<h2>Buscador de oro</h2><p>Mapa de probabilidad de oro d
 
 /* ---------- inicio ---------- */
 window.addEventListener('resize',resize);
-applyPreset('picks');
+applyPreset(REL?'best':'picks');
 (function(){st.W=window.innerWidth;st.H=window.innerHeight;var v=cfg('view',null);
   if(v){st.lat=v[0];st.lon=v[1];st.z=v[2];}
   else{var zw=Math.log(st.W/(NX*DD/360*256))/Math.LN2,zh=Math.log((st.H-220)/((NY*DD)/Math.cos(32*RAD)/360*256))/Math.LN2;st.z=Math.max(7.5,Math.min(zw,zh)-0.05);}
