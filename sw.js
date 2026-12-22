@@ -1,7 +1,7 @@
 /* Buscador de oro: la app busca primero la versión nueva; sin internet usa la copia guardada */
-const APP = 'oro-app-v6';
+const APP = 'oro-app-v7';
 const TILES = 'oro-tiles-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const SHELL = ['./', 'index.html', 'relieve.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -25,7 +25,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
 
   // Mapa de calles: primero lo guardado; si no hay, internet y se guarda
-  if (u.hostname === 'tile.openstreetmap.org') {
+  if (u.hostname === 'tile.openstreetmap.org' || u.hostname === 's3.amazonaws.com') {
     e.respondWith(
       caches.open(TILES).then(async c => {
         const hit = await c.match(req);
