@@ -27,41 +27,41 @@ async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 
   if(sel.length>6){const step=sel.length/6;sel=[0,1,2,3,4,5].map(i=>sel[Math.floor(i*step)]);}
   ALT.dates=sel.map(f=>f.properties.datetime.slice(0,10));log('fechas usadas: '+ALT.dates.join(', '));
   const N=COLS*ROWS;const accI=[],accF=[],accC=[];for(let k=0;k<N;k++){accI.push([]);accF.push([]);accC.push([]);}
-  const cnt=new Uint8Array(N);
+  const cnt=new Uint8Array(N);const ndMax=new Float32Array(N).fill(-1);
   for(const f of sel){const a=f.assets;const off=f.properties['earthsearch:boa_offset_applied']?0:-1000;log('leyendo '+f.properties.datetime.slice(0,10)+' offset '+off);
     const [b2,b4,b8,b11,b12,scl]=await Promise.all([readBand(a.blue.href,1),readBand(a.red.href,1),readBand(a.nir.href,1),readBand(a.swir16.href,0),readBand(a.swir22.href,0),readBand(a.scl.href,0)]);
     let used=0;for(let k=0;k<N;k++){const s=scl[k];if(!(s===4||s===5||s===7))continue;const B2=b2[k]+off,B4=b4[k]+off,B8=b8[k]+off,B11=b11[k]+off,B12=b12[k]+off;if(B2<=0||B4<=0||B8<=0||B11<=0||B12<=0)continue;
-      const ndvi=(B8-B4)/(B8+B4);if(ndvi>0.33)continue;if(B4>5500)continue;
+      const ndvi=(B8-B4)/(B8+B4);if(ndvi>ndMax[k])ndMax[k]=ndvi;if(ndvi>0.33)continue;if(B4>5500)continue;
       accI[k].push(B4/B2);accF[k].push(B11/B8);accC[k].push(B11/B12);cnt[k]++;used++;}
     log('  píxeles válidos: '+used);}
   function med(a){if(!a.length)return NaN;a.sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;}
   const I=new Float32Array(N),F=new Float32Array(N),C=new Float32Array(N);let nv=0;
-  for(let k=0;k<N;k++){if(cnt[k]<2){I[k]=F[k]=C[k]=NaN;continue;}I[k]=med(accI[k]);F[k]=med(accF[k]);C[k]=med(accC[k]);nv++;accI[k]=accF[k]=accC[k]=null;}
+  for(let k=0;k<N;k++){if(cnt[k]<2||ndMax[k]>0.45){I[k]=F[k]=C[k]=NaN;continue;}I[k]=med(accI[k]);F[k]=med(accF[k]);C[k]=med(accC[k]);nv++;accI[k]=accF[k]=accC[k]=null;}
   log('píxeles con 2+ fechas: '+nv+' de '+N);
   // percentile ranks
   function ranks(A){const idx=[];for(let k=0;k<N;k++)if(!isNaN(A[k]))idx.push(k);idx.sort((a,b)=>A[a]-A[b]);const R=new Float32Array(N).fill(NaN);for(let i=0;i<idx.length;i++)R[idx[i]]=i/(idx.length-1);return R;}
   const rI=ranks(I),rF=ranks(F),rC=ranks(C);
-  const S=new Float32Array(N);for(let k=0;k<N;k++)S[k]=isNaN(rI[k])?NaN:0.45*rC[k]+0.4*rI[k]+0.15*rF[k];
+  const S=new Float32Array(N);for(let k=0;k<N;k++)S[k]=isNaN(rI[k])?NaN:0.5*rC[k]+0.5*(1-rF[k]);
   ALT.S=S;ALT.rI=rI;ALT.rC=rC;ALT.rF=rF;ALT.I=I;ALT.C=C;ALT.F=F;ALT.cnt=cnt;
   const rS=ranks(S);ALT.rS=rS;
   ALT.reclass=function(tA,tM,both){const cls=new Uint8Array(N);let n1=0,n2=0;
-    for(let k=0;k<N;k++){if(isNaN(S[k])){cls[k]=3;continue;}if(rS[k]>=tA&&rC[k]>=both&&rI[k]>=both){cls[k]=2;n2++;}else if(rS[k]>=tM&&rC[k]>=both-0.1&&rI[k]>=both-0.1){cls[k]=1;n1++;}}
+    for(let k=0;k<N;k++){if(isNaN(S[k])){cls[k]=3;continue;}if(rS[k]>=tA&&rC[k]>=both){cls[k]=2;n2++;}else if(rS[k]>=tM&&rC[k]>=both-0.1){cls[k]=1;n1++;}}
     const lab=new Int32Array(N).fill(-1);const blobs=[];
     for(let k=0;k<N;k++){if(cls[k]===0||cls[k]===3||lab[k]>=0)continue;const st=[k];lab[k]=blobs.length;let n=0,sx=0,sy=0,ss=0,mx=0,n2b=0;
       while(st.length){const c=st.pop();n++;const x=c%COLS,y=(c-x)/COLS;sx+=x;sy+=y;ss+=S[c];if(S[c]>mx)mx=S[c];if(cls[c]===2)n2b++;
         for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;const m=ny*COLS+nx;if(lab[m]>=0||cls[m]===0||cls[m]===3)continue;lab[m]=blobs.length;st.push(m);}}
       blobs.push({n,x:sx/n,y:sy/n,s:ss/n,mx,n2:n2b});}
-    const big=blobs.filter(b=>b.n>=3).sort((a,b)=>(b.n2*2+b.n)*b.s-(a.n2*2+a.n)*a.s);
+    const big=blobs.filter(b=>b.n>=4).sort((a,b)=>(b.n2*2+b.n)*b.s-(a.n2*2+a.n)*a.s);
     ALT.cls=cls;ALT.blobs=big.slice(0,200).map(b=>({X:Math.round(X0+(b.x+0.5)*RES),Y:Math.round(Y1-(b.y+0.5)*RES),px:b.n,s:+b.s.toFixed(3),alta:b.n2}));
     // pixel list: x,y,cls packed as base36 triples
     const px=[];for(let k=0;k<N;k++){if(cls[k]===1||cls[k]===2){const x=k%COLS,y=(k-x)/COLS;px.push(x.toString(36)+'.'+y.toString(36)+(cls[k]===2?'!':''));}}
-    ALT.px=px.join(',');
+    ALT.px=px.join(',');const C2=COLS>>1,R2=ROWS>>1;let o2=[],run=0,cur=-1;for(let y=0;y<R2;y++)for(let x=0;x<C2;x++){const k=2*y*COLS+2*x;const c=Math.max(cls[k],cls[k+1],cls[k+COLS],cls[k+COLS+1])&3;const cc=c===3?0:c;if(cc===cur)run++;else{if(cur>=0)o2.push('abc'[cur]+run);cur=cc;run=1;}}o2.push('abc'[cur]+run);ALT.rle40=o2.join('');ALT.g40={C2,R2};
     const cv=document.getElementById('cv');cv.width=COLS;cv.height=ROWS;const g=cv.getContext('2d');const im=g.createImageData(COLS,ROWS);
     for(let k=0;k<N;k++){const p=k*4;const c=cls[k];if(c===3){im.data[p]=20;im.data[p+1]=20;im.data[p+2]=20;}else if(c===2){im.data[p]=255;im.data[p+1]=0;im.data[p+2]=180;}else if(c===1){im.data[p]=255;im.data[p+1]=200;im.data[p+2]=0;}else{const v=Math.round(40+140*(isNaN(S[k])?0:S[k]));im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;}im.data[p+3]=255;}
     g.putImageData(im,0,0);
     return {n1,n2,blobs:blobs.length,big:big.length,pxlen:ALT.px.length};};
   ALT.at=function(X,Y){const x=Math.floor((X-X0)/RES),y=Math.floor((Y1-Y)/RES);if(x<0||y<0||x>=COLS||y>=ROWS)return null;const k=y*COLS+x;let best=-1;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const m=(y+dy)*COLS+x+dx;if(m>=0&&m<N&&!isNaN(rS[m])&&rS[m]>best)best=rS[m];}return {rS:rS[k],rI:rI[k],rC:rC[k],rF:rF[k],max7:best};};
-  const r0=ALT.reclass(0.985,0.95,0.7);log('clases: '+JSON.stringify(r0));
+  const r0=ALT.reclass(0.98,0.94,0.8);log('clases: '+JSON.stringify(r0));
   log('LISTO');ALT.done=true;
 }catch(e){log('ERROR '+e.message+' '+(e.stack||'').slice(0,300));ALT.err=String(e);}})();
 </script></body></html>
