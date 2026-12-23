@@ -1,4 +1,4 @@
-BUSCADOR DE ORO - version 6.0 (23 dic 2026)
+BUSCADOR DE ORO - version 6.2 (23 dic 2026)
 Regiones de Mexico y Estados Unidos (Baja California, Baja California Sur, California sur y las que se vayan
 agregando). Novedades: trabajos viejos (LiDAR), historia (documentos antiguos), lluvia reciente (Open-Meteo),
 bitacora que aprende (ajuste personal) y regiones que pueden vivir en otro servidor.
@@ -83,3 +83,14 @@ SEGURIDAD, REGLAS LEGALES Y ARCHIVOS OPCIONALES (v6)
   terreno y en arroyos federales hay prohibicion aparte (art. 20).
 - Opcionales: foto_roca.js (Foto de la roca) y r/<region>/fuente.js (De donde viene el oro). Si no existen, no aparecen.
 - Mas > "Que IA usa este mapa" dice que tecnica esta activa, en prueba o pendiente en cada region.
+
+------------------------------------------------------------------------------------------------
+CLAIMS, CONCESIONES Y CAPAS NUEVAS (v6.1 y v6.2)
+------------------------------------------------------------------------------------------------
+- r/<region>/d<n>/claims.js: limites de claims del BLM o de concesiones y ANP. Se generan con
+  /home/claude/claims/claims_region.py (ver /home/claude/claims/LEEME.md). build.py los aplica al armar.
+- La linea del BLM es la parte legal del terreno, no los postes. Nada de esto es permiso legal.
+- Lo que esta en claim o concesion se queda en Mejores lugares con etiqueta roja. Salen areas cerradas y zonas_excluidas.json.
+- Capas apagadas al abrir: "Placer reclamado antes" y "Oro medido en barrenos". "Cobertura total" se abre desde Lugares.
+- Zonas con contaminante: archivos /home/claude/legal/zona_*.json, en el formato de ZONAS_MUN.
+- Pruebas: test_v3.py, test_v31.py y test_v6.py (que llama a test_limites.py y test_v62.py). ORO_OUT elige la carpeta.
