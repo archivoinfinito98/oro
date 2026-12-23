@@ -21,22 +21,27 @@ async function stac(){
   const j=await r.json();return j.features;}
 async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 20 m
   const t=await GeoTIFF.fromUrl(href);const im0=await t.getImage(0);const im=lvl?await t.getImage(lvl):im0;const [ox,oy]=im0.getOrigin();const r0=im0.getResolution();const rx=r0[0]*Math.pow(2,lvl),ry=r0[1]*Math.pow(2,lvl);
-  const px0=Math.round((X0-ox)/rx),py0=Math.round((Y1-oy)/ry);
-  const d=await im.readRasters({window:[px0,py0,px0+COLS,py0+ROWS],width:COLS,height:ROWS,resampleMethod:'nearest'});return d[0];}
+  const px0=Math.round((X0-ox)/rx),py0=Math.round((Y1-oy)/ry);const iw=im.getWidth(),ih=im.getHeight();
+  const x0=Math.max(0,px0),y0=Math.max(0,py0),x1=Math.min(iw,px0+COLS),y1=Math.min(ih,py0+ROWS);const out=new Uint16Array(COLS*ROWS);if(x1<=x0||y1<=y0)return out;
+  const d=await im.readRasters({window:[x0,y0,x1,y1],width:x1-x0,height:y1-y0,resampleMethod:'nearest'});const w=x1-x0,h=y1-y0,src=d[0];
+  for(let y=0;y<h;y++){const oy2=y+(y0-py0);out.set(src.subarray(y*w,(y+1)*w),oy2*COLS+(x0-px0));}return out;}
 (async()=>{try{
   const feats=await stac();log('caja '+BOXP.join(',')+' zona '+ZONE+' grid '+COLS+'x'+ROWS+'; escenas con <6% nubes: '+feats.length);
-  // keep items whose bbox contains the box
-  const ok=feats.filter(f=>f.bbox[0]<=BOX[0]&&f.bbox[1]<=BOX[1]&&f.bbox[2]>=BOX[2]&&f.bbox[3]>=BOX[3]).sort((a,b)=>a.properties['eo:cloud_cover']-b.properties['eo:cloud_cover']);
-  log('cubren toda la caja: '+ok.length+' '+ok.slice(0,12).map(f=>f.properties.datetime.slice(0,10)+'/'+f.properties['eo:cloud_cover'].toFixed(1)+'/'+(f.properties['grid:code']||f.properties['s2:mgrs_tile'])).join(' '));
-  // choose up to 6 dates spread over months
-  const byMonth={};ok.forEach(f=>{const m=f.properties.datetime.slice(0,7);if(!byMonth[m]||f.properties['eo:cloud_cover']<byMonth[m].properties['eo:cloud_cover'])byMonth[m]=f;});
-  let sel=Object.values(byMonth).sort((a,b)=>a.properties.datetime<b.properties.datetime?-1:1);
-  if(sel.length>6){const step=sel.length/6;sel=[0,1,2,3,4,5].map(i=>sel[Math.floor(i*step)]);}
-  ALT.dates=sel.map(f=>f.properties.datetime.slice(0,10));log('fechas usadas: '+ALT.dates.join(', '));
+  // group scenes by date; a date is usable if the union of its tiles covers the box
+  const byDate={};feats.forEach(f=>{const d=f.properties.datetime.slice(0,10);(byDate[d]=byDate[d]||[]).push(f);});
+  function covers(items){const bx=BOX;const cells=[];for(let i=0;i<4;i++)for(let j=0;j<4;j++)cells.push([bx[0]+(i+0.5)*(bx[2]-bx[0])/4,bx[1]+(j+0.5)*(bx[3]-bx[1])/4]);return cells.every(c=>items.some(f=>f.bbox[0]<=c[0]&&f.bbox[2]>=c[0]&&f.bbox[1]<=c[1]&&f.bbox[3]>=c[1]));}
+  const okDates=Object.keys(byDate).filter(d=>covers(byDate[d])).sort();
+  log('fechas que cubren la caja: '+okDates.length+' '+okDates.slice(0,20).join(' '));
+  const byMonth={};okDates.forEach(d=>{const m=d.slice(0,7);const cc=Math.max(...byDate[d].map(f=>f.properties['eo:cloud_cover']));if(!byMonth[m]||cc<byMonth[m].cc)byMonth[m]={d,cc};});
+  let selD=Object.values(byMonth).map(x=>x.d).sort();
+  if(selD.length>6){const step=selD.length/6;selD=[0,1,2,3,4,5].map(i=>selD[Math.floor(i*step)]);}
+  const sel=selD.map(d=>byDate[d]);
+  ALT.dates=selD;log('fechas usadas: '+selD.join(', '));
   const N=COLS*ROWS;const accI=[],accF=[],accC=[];for(let k=0;k<N;k++){accI.push([]);accF.push([]);accC.push([]);}
   const cnt=new Uint8Array(N);const ndMax=new Float32Array(N).fill(-1);
-  for(const f of sel){const a=f.assets;const off=f.properties['earthsearch:boa_offset_applied']?0:-1000;log('leyendo '+f.properties.datetime.slice(0,10)+' offset '+off);
-    const [b2,b4,b8,b11,b12,scl]=await Promise.all([readBand(a.blue.href,1),readBand(a.red.href,1),readBand(a.nir.href,1),readBand(a.swir16.href,0),readBand(a.swir22.href,0),readBand(a.scl.href,0)]);
+  async function readMerged(items,key,lvl){let out=null;for(const f of items){const d=await readBand(f.assets[key].href,lvl);if(!out){out=d;}else{for(let k=0;k<out.length;k++)if(!out[k]&&d[k])out[k]=d[k];}}return out;}
+  for(const items of sel){const f=items[0];const off=f.properties['earthsearch:boa_offset_applied']?0:-1000;log('leyendo '+f.properties.datetime.slice(0,10)+' ('+items.length+' escena'+(items.length>1?'s':'')+') offset '+off);
+    const [b2,b4,b8,b11,b12,scl]=await Promise.all([readMerged(items,'blue',1),readMerged(items,'red',1),readMerged(items,'nir',1),readMerged(items,'swir16',0),readMerged(items,'swir22',0),readMerged(items,'scl',0)]);
     let used=0;for(let k=0;k<N;k++){const s=scl[k];if(!(s===4||s===5||s===7))continue;const B2=b2[k]+off,B4=b4[k]+off,B8=b8[k]+off,B11=b11[k]+off,B12=b12[k]+off;if(B2<=0||B4<=0||B8<=0||B11<=0||B12<=0)continue;
       const ndvi=(B8-B4)/(B8+B4);if(ndvi>ndMax[k])ndMax[k]=ndvi;if(ndvi>0.33)continue;if(B4>5500)continue;
       accI[k].push(B4/B2);accF[k].push(B11/B8);accC[k].push(B11/B12);cnt[k]++;used++;}
