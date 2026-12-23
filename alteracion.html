@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Alteración Sentinel-2 (herramienta)</title>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<style>body{font:14px system-ui;margin:16px;background:#111;color:#eee}pre{white-space:pre-wrap}</style></head>
+<body><h3>Alteración hidrotermal con Sentinel-2 (cálculo en tu navegador)</h3><pre id="log">iniciando…</pre><canvas id="cv" style="max-width:100%"></canvas>
+<script>
+const ALT=window.ALT={};const log=m=>{document.getElementById('log').textContent+='\n'+m;ALT.status=m;};
+// grid 20 m in UTM 11N over the LiDAR box
+const X0=552400,Y1=3554600,RES=20,COLS=1321,ROWS=1395; // y goes down from Y1
+ALT.grid={X0,Y1,RES,COLS,ROWS};
+const BOX=[-116.4444,31.875,-116.1667,32.125];
+async function stac(){
+  const r=await fetch('https://earth-search.aws.element84.com/v1/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:BOX,datetime:'2025-04-01T00:00:00Z/2025-11-30T23:59:59Z',query:{'eo:cloud_cover':{lt:6}},limit:100})});
+  const j=await r.json();return j.features;}
+async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 20 m
+  const t=await GeoTIFF.fromUrl(href);const im=await t.getImage(lvl);const [ox,oy]=im.getOrigin();const [rx,ry]=im.getResolution();
+  const px0=Math.round((X0-ox)/rx),py0=Math.round((Y1-oy)/ry);
+  const d=await im.readRasters({window:[px0,py0,px0+COLS,py0+ROWS],width:COLS,height:ROWS,resampleMethod:'nearest'});return d[0];}
+(async()=>{try{
+  const feats=await stac();log('escenas con <6% nubes: '+feats.length);
+  // keep items whose bbox contains the box
+  const ok=feats.filter(f=>f.bbox[0]<=BOX[0]&&f.bbox[1]<=BOX[1]&&f.bbox[2]>=BOX[2]&&f.bbox[3]>=BOX[3]).sort((a,b)=>a.properties['eo:cloud_cover']-b.properties['eo:cloud_cover']);
+  log('cubren toda la caja: '+ok.length+' '+ok.slice(0,12).map(f=>f.properties.datetime.slice(0,10)+'/'+f.properties['eo:cloud_cover'].toFixed(1)+'/'+(f.properties['grid:code']||f.properties['s2:mgrs_tile'])).join(' '));
+  // choose up to 6 dates spread over months
+  const byMonth={};ok.forEach(f=>{const m=f.properties.datetime.slice(0,7);if(!byMonth[m]||f.properties['eo:cloud_cover']<byMonth[m].properties['eo:cloud_cover'])byMonth[m]=f;});
+  let sel=Object.values(byMonth).sort((a,b)=>a.properties.datetime<b.properties.datetime?-1:1);
+  if(sel.length>6){const step=sel.length/6;sel=[0,1,2,3,4,5].map(i=>sel[Math.floor(i*step)]);}
+  ALT.dates=sel.map(f=>f.properties.datetime.slice(0,10));log('fechas usadas: '+ALT.dates.join(', '));
+  const N=COLS*ROWS;const accI=[],accF=[],accC=[];for(let k=0;k<N;k++){accI.push([]);accF.push([]);accC.push([]);}
+  const cnt=new Uint8Array(N);
+  for(const f of sel){const a=f.assets;const off=f.properties['earthsearch:boa_offset_applied']?0:-1000;log('leyendo '+f.properties.datetime.slice(0,10)+' offset '+off);
+    const [b2,b4,b8,b11,b12,scl]=await Promise.all([readBand(a.blue.href,1),readBand(a.red.href,1),readBand(a.nir.href,1),readBand(a.swir16.href,0),readBand(a.swir22.href,0),readBand(a.scl.href,0)]);
+    let used=0;for(let k=0;k<N;k++){const s=scl[k];if(!(s===4||s===5||s===7))continue;const B2=b2[k]+off,B4=b4[k]+off,B8=b8[k]+off,B11=b11[k]+off,B12=b12[k]+off;if(B2<=0||B4<=0||B8<=0||B11<=0||B12<=0)continue;
+      const ndvi=(B8-B4)/(B8+B4);if(ndvi>0.33)continue;if(B4>5500)continue;
+      accI[k].push(B4/B2);accF[k].push(B11/B8);accC[k].push(B11/B12);cnt[k]++;used++;}
+    log('  píxeles válidos: '+used);}
+  function med(a){if(!a.length)return NaN;a.sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;}
+  const I=new Float32Array(N),F=new Float32Array(N),C=new Float32Array(N);let nv=0;
+  for(let k=0;k<N;k++){if(cnt[k]<2){I[k]=F[k]=C[k]=NaN;continue;}I[k]=med(accI[k]);F[k]=med(accF[k]);C[k]=med(accC[k]);nv++;accI[k]=accF[k]=accC[k]=null;}
+  log('píxeles con 2+ fechas: '+nv+' de '+N);
+  // percentile ranks
+  function ranks(A){const idx=[];for(let k=0;k<N;k++)if(!isNaN(A[k]))idx.push(k);idx.sort((a,b)=>A[a]-A[b]);const R=new Float32Array(N).fill(NaN);for(let i=0;i<idx.length;i++)R[idx[i]]=i/(idx.length-1);return R;}
+  const rI=ranks(I),rF=ranks(F),rC=ranks(C);
+  const S=new Float32Array(N),cls=new Uint8Array(N);let n1=0,n2=0;
+  for(let k=0;k<N;k++){if(isNaN(rI[k])){S[k]=NaN;cls[k]=3;continue;}const s=0.45*rC[k]+0.4*rI[k]+0.15*rF[k];S[k]=s;
+    if(s>=0.93&&rC[k]>=0.85&&rI[k]>=0.8){cls[k]=2;n2++;}else if(s>=0.885&&rC[k]>=0.75&&rI[k]>=0.7){cls[k]=1;n1++;}}
+  log('alta: '+n2+' media: '+n1);
+  // blobs (connected components, 8-neigh) of cls>=1
+  const lab=new Int32Array(N).fill(-1);const blobs=[];
+  for(let k=0;k<N;k++){if(cls[k]===0||cls[k]===3||lab[k]>=0)continue;const st=[k];lab[k]=blobs.length;let n=0,sx=0,sy=0,ss=0,mx=0,n2b=0;
+    while(st.length){const c=st.pop();n++;const x=c%COLS,y=(c-x)/COLS;sx+=x;sy+=y;ss+=S[c];if(S[c]>mx)mx=S[c];if(cls[c]===2)n2b++;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;const m=ny*COLS+nx;if(lab[m]>=0||cls[m]===0||cls[m]===3)continue;lab[m]=blobs.length;st.push(m);}}
+    blobs.push({n,x:sx/n,y:sy/n,s:ss/n,mx,n2:n2b});}
+  const big=blobs.filter(b=>b.n>=4).sort((a,b)=>(b.n2*2+b.n)*b.s-(a.n2*2+a.n)*a.s);
+  log('manchas: '+blobs.length+' con 4+ píxeles: '+big.length);
+  ALT.blobs=big.slice(0,150).map(b=>({X:Math.round(X0+(b.x+0.5)*RES),Y:Math.round(Y1-(b.y+0.5)*RES),ha:+(b.n*0.04).toFixed(2),s:+b.s.toFixed(3),mx:+b.mx.toFixed(3),alta:b.n2}));
+  // RLE of cls (row-major): letters a=0,b=1,c=2,d=3 + run length
+  let out=[],run=0,cur=cls[0];for(let k=0;k<N;k++){if(cls[k]===cur){run++;}else{out.push('abcd'[cur]+run);cur=cls[k];run=1;}}out.push('abcd'[cur]+run);ALT.rle=out.join('');
+  ALT.stats={n1,n2,nv,N};
+  // preview
+  const cv=document.getElementById('cv');cv.width=COLS;cv.height=ROWS;const g=cv.getContext('2d');const im=g.createImageData(COLS,ROWS);
+  for(let k=0;k<N;k++){const p=k*4;const c=cls[k];if(c===3){im.data[p]=20;im.data[p+1]=20;im.data[p+2]=20;}else if(c===2){im.data[p]=255;im.data[p+1]=0;im.data[p+2]=180;}else if(c===1){im.data[p]=255;im.data[p+1]=200;im.data[p+2]=0;}else{const v=Math.round(60+120*(isNaN(S[k])?0:S[k]));im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;}im.data[p+3]=255;}
+  g.putImageData(im,0,0);
+  log('LISTO rle='+ALT.rle.length);ALT.done=true;
+}catch(e){log('ERROR '+e.message+' '+(e.stack||'').slice(0,300));ALT.err=String(e);}})();
+</script></body></html>
