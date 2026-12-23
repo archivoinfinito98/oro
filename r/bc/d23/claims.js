@@ -1,0 +1,1 @@
+window.LIMITES_BC_D23={"F":"2024","box":[-114.928,30.924,-114.771,31.112],"pad":1000.0,"P":[],"C":[],"Z":[["Alto Golfo de California y Delta del Río Colorado","ANP","-6u6lr,1uicx,7mj,1ys,0,4zk,-axx,0,28g,-4pi,di,-1bu"]]};

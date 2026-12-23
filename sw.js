@@ -4,14 +4,15 @@
    Los distritos (r/<id>/d<n>/…: relieve, sombra, alteración, trabajos) y explain.js no cambian entre versiones: copia guardada primero.
    Regiones en otro servidor: build.py mete aquí sus direcciones ("base" de regiones.js) en BASES; esas URLs se tratan
    igual que r/<id>/ (los scripts llegan "opacos" y también se guardan; las imágenes se piden con CORS). */
-const APP = 'oro-app-v13';
+const APP = 'oro-app-v14';
 const DIST = 'oro-regiones-v1';
 const TILES = 'oro-tiles-v1';
 const BASES = [];
 const SHELL = ['./', 'index.html', 'regiones.js', 'r/bc/distritos.js', 'r/bc/mejores.js', 'r/bc/arroyos60.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const OPCIONALES = ['foto_roca.js', 'foto_roca.css'];   // si no están, la instalación no falla
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL).then(() => Promise.all(OPCIONALES.map(f => c.add(f).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -53,6 +54,19 @@ self.addEventListener('fetch', e => {
 
   const path = regionPath(u);
   if (path == null) return;   // Open-Meteo y demás: sin service worker (la app guarda la lluvia en localStorage)
+
+  // Límites de claims/concesiones: cambian con cada consulta al registro, así que van primero a la red; sin señal, la copia guardada
+  if (/\/r\/[^/]+\/d\d+\/claims\.js$/.test(path)) {
+    e.respondWith(
+      caches.open(DIST).then(async c => {
+        try { const r = await withTimeout(fetch(req), 6000); if (good(r)) { c.put(req, r.clone()); return r; } } catch (err) {}
+        const hit = await c.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        try { return await fetch(req); } catch (err) { return new Response('', { status: 504 }); }
+      })
+    );
+    return;
+  }
 
   // Distritos (r/<región>/d<id>/relieve.js, sombra.jpg, alteracion.*, trabajos.js) y la explicación por celda: se guardan la
   // primera vez que se usan y después se sirven de la copia guardada (no cambian entre versiones)

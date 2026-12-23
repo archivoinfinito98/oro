@@ -1,0 +1,1 @@
+window.LIMITES_BC_D15={"F":"2024","box":[-115.319,29.85,-115.174,29.98],"pad":1000.0,"P":[[500.3,"-6uxen,1s33v,-1,-17d,x3,0,0,193,-ed,1,0,-1r"]],"C":["229372|C|V|GUAYAQUIL RED. 1|202.5|2007||0"],"Z":[["Valle de los Cirios","ANP","-6v6vc,1ryjn,csc,0,0,bf6,-csc,0"]]};

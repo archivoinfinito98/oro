@@ -1,0 +1,1 @@
+window.LIMITES_BCS_D10={"F":"2024","box":[-110.157,23.371,-110.036,23.491],"pad":1000.0,"P":[[618.6,"-6jyxf,1e6ou,0,1qp,-r6,0,0,-1qp"]],"C":["242708|C|V|CRUZ DE LORENA|250.0|2013||0"],"Z":[["Sierra La Laguna","ANP","-6jusz,1e3di,14m,-ig,0,aer,-3p0,0,m2,-83,-lb,-1fc,-1lt,-1fc,1cc,-80,25,-k4,j8,-64,os,-21w,1h4,-og,-c9,-298"]]};

@@ -1,0 +1,1 @@
+window.LIMITES_CA_SUR_D33={"F":"23 dic 2026","box":[-116.967,35.196,-116.729,35.358],"pad":1000.0,"P":[],"C":[],"Z":[["Fort Irwin","DOD","-6yokf,23f1n,ijr,0,0,dw2,-g4s,0,1,-3t7,h,-3iu,-3xy,5,0,-5ly,1ig,4"],["Randsburg Wash Area","DOD","-6ym4u,23sxp,-3y2,0,0,-7br,3y7,-3"]]};
