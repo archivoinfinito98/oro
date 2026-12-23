@@ -1,7 +1,7 @@
 /* Buscador de oro: la app busca primero la versión nueva; sin internet usa la copia guardada */
-const APP = 'oro-app-v8';
+const APP = 'oro-app-v9';
 const TILES = 'oro-tiles-v1';
-const SHELL = ['./', 'index.html', 'relieve.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const SHELL = ['./', 'index.html', 'relieve.js', 'relieve2.js', 'sombra.jpg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

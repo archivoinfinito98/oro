@@ -31,12 +31,13 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #alert{position:fixed;left:8px;right:8px;top:calc(var(--st) + 128px);padding:12px 14px;border-radius:12px;font-weight:700;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3);z-index:5}
 #alert.bad{background:var(--red)}#alert.good{background:#8a5a00}
 #fabs{position:fixed;right:8px;bottom:calc(var(--nav) + var(--sb) + 84px);display:flex;flex-direction:column;gap:8px}
+#v3{position:fixed;inset:0;background:#0f1a24;z-index:40}#v3 canvas{width:100%;height:100%;display:block;touch-action:none}#v3b{position:fixed;right:8px;top:calc(var(--sb) + 8px);display:flex;flex-direction:column;gap:6px}#v3b button{min-width:46px;height:44px;border-radius:10px;background:#fff;font-weight:700;font-size:18px;padding:0 10px}#v3t{position:fixed;left:8px;right:70px;top:calc(var(--sb) + 8px);color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
 #fabs button{width:48px;height:48px;border-radius:12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3);font-size:24px;font-weight:700;display:grid;place-items:center}
 #bLoc.on{background:#1a73e8;color:#fff}
 #bAdd{position:fixed;right:8px;bottom:calc(var(--nav) + var(--sb) + 20px);height:52px;padding:0 18px;border-radius:26px;background:var(--ink);color:var(--gold);font-weight:800;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #attr{position:fixed;left:6px;bottom:calc(var(--nav) + var(--sb) + 4px);font-size:10px;background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px}
 #attr a{color:#333}
-#pop{position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + var(--sb) + 8px);background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;z-index:6;font-size:15px}
+#pop{position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + var(--sb) + 8px);max-height:calc(100vh - var(--nav) - var(--sb) - 70px);overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;z-index:6;font-size:15px}
 #pop .x{position:absolute;right:4px;top:2px;width:44px;height:44px;font-size:22px;color:#6a6252}
 #pop .row{margin:3px 0}
 #pop .co{color:#6a6252;font-size:13px;-webkit-user-select:text;user-select:text}
@@ -113,7 +114,9 @@ textarea{width:100%;min-height:64px;border-radius:10px;border:1px solid #bdb5a2;
   <button id="bLoc" aria-label="Mi ubicación">◎</button>
   <button id="bZi" aria-label="Acercar">+</button>
   <button id="bZo" aria-label="Alejar">−</button>
+  <button id="b3d" aria-label="Vista 3D" style="font-size:15px">3D</button>
 </div>
+<div id="v3" hidden><canvas id="v3c"></canvas><div id="v3b"><button id="v3l">⟲</button><button id="v3r">⟳</button><button id="v3i">+</button><button id="v3o">−</button><button id="v3x">Cerrar ×</button></div><div id="v3t"></div></div>
 <button id="bAdd">＋ Registrar</button>
 <div id="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 <div id="pop" hidden></div>
@@ -143,6 +146,7 @@ P: [["Tijuana",32.5149,-117.0382],["Tecate",32.5722,-116.6267],["Rosarito",32.36
 };
 </script>
 <script src="relieve.js"></script>
+<script src="relieve2.js"></script>
 <script>
 (function(){
 'use strict';
@@ -222,11 +226,28 @@ if(REL){
   CUE=REL.cuencas.map(function(c){var set={},a=0;if(c.cells){c.cells.split(',').forEach(function(d){if(d==='')return;a+=parseInt(d,36);set[a]=1;});}return{au:c.au,lat:c.lat,lon:c.lon,km2:c.km2,set:set};});
   CUE.forEach(function(c){c.minas=MIN.filter(function(m){var i=cellAt(m.lat,m.lon);return i>=0&&c.set[i];});});
 }
+/* ---------- relieve LiDAR 10 m (INEGI) ---------- */
+var R2=window.RELIEVE2||null,SOMBRA=null;
+function inR2(lat,lon){return !!R2&&lon>=R2.box[0]&&lon<=R2.box[2]&&lat>=R2.box[1]&&lat<=R2.box[3];}
+function calOf(sc,li){return li?(sc>=4.2?'Muy buena':sc>=3?'Buena':'Regular'):(sc>=3?'Muy buena':sc>=2.3?'Buena':'Regular');}
+function tcol(t){return t.cal==='Muy buena'?'#d84315':t.cal==='Buena'?'#f4511e':'#ff8a65';}
+function fmtMM(d){return d>=30?'30 mm o más':d>=1?d.toFixed(1)+' mm':d.toFixed(2)+' mm';}
+function sizeName(a,b){return b>=3?'desde chispas hasta pepitas':b>=1?'chispas y pepitas chicas':'polvo y chispas';}
+if(REL&&R2){
+  STR=STR.filter(function(l){var b=l.b;return !inR2((b[1]+b[3])/2,(b[0]+b[2])/2);});
+  R2.S2.split(';').forEach(function(l){if(!l)return;var c=l.indexOf(':'),hd=l.slice(0,c).split(','),w=+hd[0],tau=+hd[1],v=l.slice(c+1).split(','),x=parseInt(v[0],36),y=parseInt(v[1],36),pts=[[x/1e5,y/1e5]],x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(var k=2;k<v.length;k+=2){x+=parseInt(v[k],36);y+=parseInt(v[k+1],36);pts.push([x/1e5,y/1e5]);}
+    pts.forEach(function(q){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1];});STR.push({w:w,p:pts,b:[x0,y0,x1,y1],tau:tau,li:true});});
+  var oldT=TRP.filter(function(t){return !inR2(t.lat,t.lon);});
+  var newT=R2.T2.map(function(t){return{lat:t[0],lon:t[1],sc:t[2],ty:t[3],src:t[4]>=0?R2.srcNames[t[4]]:null,sd:t[5],km2:t[6],su:t[7],sdn:t[8],tu:t[9],th:t[10],dmin:t[11],dmax:t[12],q10:t[13],wd:t[14],hd:t[15],li:true,cal:calOf(t[2],true)};});
+  TRP=newT.concat(oldT);TRP.forEach(function(t,i){t.id=i+1;});
+  SOMBRA=new Image();SOMBRA.onload=function(){redraw();};SOMBRA.src='sombra.jpg';
+}
 /* ---------- mejores lugares ---------- */
 var BEST=[],PLANES=[];
 if(REL){
   TRP.forEach(function(t){var i=cellAt(t.lat,t.lon),L=i<0?0:LEV[i],mk=i<0?0:MSK[i],why=[],sc=t.sc;
-    why.push(tyName(t.ty)+(t.cal==='Muy buena'?' fuerte':''));
+    why.push(tyName(t.ty)+(t.cal==='Muy buena'?' fuerte':''));if(t.li)why.push('LiDAR 10 m: deposita oro de '+fmtMM(t.dmin)+' a '+fmtMM(t.dmax));
     var dv=1e9,vn='',dp=1e9,pn='';MIN.forEach(function(m){var d=dist(t.lat,t.lon,m.lat,m.lon);if(m.t==='P'){if(d<dp){dp=d;pn=m.n;}}else if(d<dv){dv=d;vn=m.n;}});
     if(dv<=1){sc+=1;why.push('veta '+vn+' a '+fmtD(dv));}else if(dv<=2.5){sc+=0.5;why.push('veta '+vn+' a '+fmtD(dv));}
     if(dp<=1.5){sc+=1;why.push('placer '+pn+' a '+fmtD(dp));}
@@ -237,7 +258,7 @@ if(REL){
     t.conc=mk===1;t.anp=mk===2;t.warn=caution(t.lat,t.lon);
     if(t.conc)sc-=3;if(t.anp)sc-=3;if(t.warn)sc-=0.8;
     t.fin=sc;t.why=why.join(' · ');});
-  BEST=TRP.filter(function(t){return !t.conc&&!t.anp;}).sort(function(a,b){return b.fin-a.fin;}).slice(0,20);
+  TRP.filter(function(t){return !t.conc&&!t.anp;}).sort(function(a,b){return b.fin-a.fin;}).forEach(function(t){if(BEST.length>=20)return;for(var q=0;q<BEST.length;q++)if(dist(t.lat,t.lon,BEST[q].lat,BEST[q].lon)<0.25)return;BEST.push(t);});
   BEST.forEach(function(t,i){t.rank=i+1;});
   // planes de un día: grupos de lugares a menos de 4 km entre sí
   var pool=TRP.filter(function(t){return !t.conc&&!t.anp;}).sort(function(a,b){return b.fin-a.fin;}).slice(0,60),used={};
@@ -248,7 +269,7 @@ if(REL){
 }
 var SLQ=REL?rle(REL.slQ,N):null, ACQ=REL?rle(REL.acQ,N):null, TRQ=REL?rle(REL.trQ,N):null;
 var ACT=['sin arroyo grande','arroyo chico (0.5–2 km²)','arroyo mediano (2–10 km²)','arroyo grande (10–50 km²)','río o arroyo principal (más de 50 km²)'];
-function tyName(t){return t==='q'?'quiebre de pendiente':t==='c'?'confluencia':'quiebre y confluencia';}
+function tyName(t){return t==='q'?'quiebre de pendiente':t==='c'?'confluencia':t==='t'?'el agua pierde fuerza':'quiebre y confluencia';}
 function relText(i){if(!REL||i<0)return'';var sl=SLQ[i]*3,ac=ACQ[i],tr=TRQ[i];return'Pendiente media '+sl+'–'+(sl+3)+'°, '+ACT[ac]+(tr?', '+tr+' trampa'+(tr>1?'s':'')+' en esta celda':'');}
 /* elevación en vivo */
 var eTiles={};function eTile(z,x,y){var k=z+'/'+x+'/'+y,t=eTiles[k];if(t)return t;t={ok:false};eTiles[k]=t;var im=new Image();im.crossOrigin='anonymous';im.onload=function(){var c=document.createElement('canvas');c.width=256;c.height=256;var g=c.getContext('2d');g.drawImage(im,0,0);var d=g.getImageData(0,0,256,256).data,e=new Float32Array(65536);for(var i=0;i<65536;i++)e[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;t.e=e;
@@ -258,8 +279,10 @@ function elevAt(lat,lon){var z=11,n=Math.pow(2,z);var fx=(lon+180)/360*n,r=lat*R
 function drawShade(){var tz=Math.max(8,Math.min(12,Math.round(st.z))),sc=Math.pow(2,st.z-tz),n=Math.pow(2,tz);
   var cx=(st.lon+180)/360*256*n,r=st.lat*RAD,cy=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*256*n;
   var x0=Math.floor((cx-st.W/2/sc)/256),x1=Math.floor((cx+st.W/2/sc)/256),y0=Math.floor((cy-st.H/2/sc)/256),y1=Math.floor((cy+st.H/2/sc)/256);
-  ctx.save();ctx.globalAlpha=st.base?0.45:0.75;if(st.base)ctx.globalCompositeOperation='multiply';
+  ctx.save();ctx.globalAlpha=0.7;ctx.globalCompositeOperation='multiply';
   for(var y=y0;y<=y1;y++){if(y<0||y>=n)continue;for(var x=x0;x<=x1;x++){var t=eTile(tz,((x%n)+n)%n,y);if(t.ok){var dx=Math.floor((x*256-cx)*sc+st.W/2),dy=Math.floor((y*256-cy)*sc+st.H/2);ctx.drawImage(t.c,dx,dy,Math.ceil(256*sc)+1,Math.ceil(256*sc)+1);}}}
+  if(SOMBRA&&SOMBRA.complete&&SOMBRA.naturalWidth){var sh=R2.shade,ax=sx(sh.lon0),ay=sy(sh.lat1),bx=sx(sh.lon1),by=sy(sh.lat0);
+    if(bx>0&&by>0&&ax<st.W&&ay<st.H){ctx.globalAlpha=0.85;ctx.drawImage(SOMBRA,ax,ay,bx-ax,by-ay);}}
   ctx.restore();}
 /* ---------- capas de imagen ---------- */
 function mkLayer(fn){var c=document.createElement('canvas');c.width=NX;c.height=NY;var x=c.getContext('2d'),im=x.createImageData(NX,NY);
@@ -301,7 +324,7 @@ function drawTiles(){var tz=Math.max(5,Math.min(17,Math.round(st.z))),sc=Math.po
     var dx=Math.floor((x*256-cx)*sc+st.W/2),dy=Math.floor((y*256-cy)*sc+st.H/2);ctx.drawImage(t,dx,dy,Math.ceil(256*sc)+1,Math.ceil(256*sc)+1);}}}}
 
 /* ---------- dibujo ---------- */
-var raf=0;function redraw(){if(!raf)raf=requestAnimationFrame(function(){raf=0;draw();});}
+var raf=0;function redraw(){if(!raf)raf=requestAnimationFrame(function(){raf=0;draw();if(window.v3&&v3.on)draw3D();});}
 function label(t,x,y,col,sz,al){ctx.font='600 '+(sz||12)+'px system-ui,-apple-system,sans-serif';ctx.textAlign=al||'left';ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(t,x,y);ctx.fillStyle=col||'#1c1915';ctx.fillText(t,x,y);}
 function star(x,y,r,fill,stroke){ctx.beginPath();for(var k=0;k<10;k++){var rr=k%2?r*0.45:r,a=-Math.PI/2+k*Math.PI/5;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();}
 function draw(){
@@ -309,7 +332,6 @@ function draw(){
   ctx.setTransform(st.dpr,0,0,st.dpr,0,0);
   ctx.fillStyle='#ebe4d2';ctx.fillRect(0,0,W,H);
   if(st.base)drawTiles();
-  if(st.shade&&REL)drawShade();
   var cw=sx(LON0+DD)-sx(LON0);
   var ix0=Math.max(0,Math.floor((s2lon(0)-LON0)/DD)),ix1=Math.min(NX,Math.ceil((s2lon(W)-LON0)/DD));
   var iy0=Math.max(0,Math.floor((s2lat(H)-LAT0)/DD)),iy1=Math.min(NY,Math.ceil((s2lat(0)-LAT0)/DD));
@@ -328,6 +350,7 @@ function draw(){
         if(LEV[i])label(String(LEV[i]),x+6,y+16,'#1c1915',13);
         if(MSK[i]===1)label('CONCESIÓN',x+6,y+h-7,'#b3261e',11);else if(MSK[i]===2)label('ÁREA PROTEGIDA',x+6,y+h-7,'#1e6b3a',11);}}
   }
+  if(st.shade&&REL)drawShade();
   ctx.setLineDash([6,5]);ctx.strokeStyle='rgba(28,25,21,.6)';ctx.lineWidth=1.5;
   ctx.strokeRect(sx(LON0),sy(LAT0+NY*DD),sx(LON0+NX*DD)-sx(LON0),sy(LAT0)-sy(LAT0+NY*DD));ctx.setLineDash([]);
 
@@ -336,9 +359,9 @@ function draw(){
   if(st.streams&&REL&&st.z>=9.5){var vx0=s2lon(0),vx1=s2lon(W),vy0=s2lat(H),vy1=s2lat(0);ctx.lineJoin='round';ctx.lineCap='round';
     for(i=0;i<STR.length;i++){var ln=STR[i],b=ln.b;if(b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1)continue;if(st.z<11&&ln.w<2)continue;
       ctx.beginPath();for(k=0;k<ln.p.length;k++){px=sx(ln.p[k][0]);py=sy(ln.p[k][1]);if(k)ctx.lineTo(px,py);else ctx.moveTo(px,py);}
-      ctx.lineWidth=ln.w*0.6+(st.z>=13?0.8:0.2);ctx.strokeStyle='rgba(13,95,200,.75)';ctx.stroke();}}
-  if(st.traps&&REL&&st.z>=10.5){for(i=0;i<TRP.length;i++){var tr=TRP[i];if(st.z<12.5&&tr.sc<2.3)continue;px=sx(tr.lon);py=sy(tr.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
-    ctx.beginPath();ctx.moveTo(px-6,py-6);ctx.lineTo(px+6,py-6);ctx.lineTo(px,py+6);ctx.closePath();ctx.fillStyle=tr.sc>=3?'#d84315':tr.sc>=2.3?'#f4511e':'#ff8a65';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
+      ctx.lineWidth=ln.w*0.6+(st.z>=13?0.8:0.2);ctx.strokeStyle=ln.li&&ln.tau<=20?'rgba(230,120,0,.9)':'rgba(13,95,200,.75)';ctx.stroke();}}
+  if(st.traps&&REL&&st.z>=10.5){for(i=0;i<TRP.length;i++){var tr=TRP[i];if(st.z<12.5&&tr.cal==='Regular')continue;px=sx(tr.lon);py=sy(tr.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
+    ctx.beginPath();ctx.moveTo(px-6,py-6);ctx.lineTo(px+6,py-6);ctx.lineTo(px,py+6);ctx.closePath();ctx.fillStyle=tcol(tr);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
     if(st.z>=14)label('Trampa '+tr.id,px+8,py+4,'#bf360c',11);}}
   if(st.traps&&REL&&st.z>=9){for(i=BEST.length-1;i>=0;i--){var bt=BEST[i];px=sx(bt.lon);py=sy(bt.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
     ctx.beginPath();ctx.arc(px,py,11,0,6.283);ctx.fillStyle='#ffd54a';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#1c1915';ctx.stroke();
@@ -399,7 +422,7 @@ function tap(x,y){if(st.tab){setTab('');return;}
   if(st.picks){var bp=26,bk=null;for(var q=0;q<PICK.length;q++){var pk=PICK[q],dq=Math.hypot(sx(pk.lon)-x,sy(pk.lat)-(y+27));if(dq<bp){bp=dq;bk=pk;}}
     if(bk){select(bk.lat,bk.lon,null,bk);return;}}
   if(st.traps&&REL&&st.z>=9){var bb=18,bk=null;for(var q6=0;q6<BEST.length;q6++){var d6=Math.hypot(sx(BEST[q6].lon)-x,sy(BEST[q6].lat)-y);if(d6<bb){bb=d6;bk=BEST[q6];}}if(bk){select(bk.lat,bk.lon,null,null,bk);return;}}
-  if(st.traps&&REL&&st.z>=10.5){var bt=16,tk=null;for(var q2=0;q2<TRP.length;q2++){var tr=TRP[q2];if(st.z<12.5&&tr.sc<2.3)continue;var dt=Math.hypot(sx(tr.lon)-x,sy(tr.lat)-y);if(dt<bt){bt=dt;tk=tr;}}
+  if(st.traps&&REL&&st.z>=10.5){var bt=16,tk=null;for(var q2=0;q2<TRP.length;q2++){var tr=TRP[q2];if(st.z<12.5&&tr.cal==='Regular')continue;var dt=Math.hypot(sx(tr.lon)-x,sy(tr.lat)-y);if(dt<bt){bt=dt;tk=tr;}}
     if(tk){select(tk.lat,tk.lon,null,null,tk);return;}}
   if(st.smp&&REL){var bc=16,ck=-1;for(var q3=0;q3<CUE.length;q3++){var cu=CUE[q3];var dc=Math.hypot(sx(cu.lon)-x,sy(cu.lat)-y);if(dc<bc){bc=dc;ck=q3;}}
     if(ck>=0){st.selCue=ck;select(CUE[ck].lat,CUE[ck].lon,null,null,null,CUE[ck]);return;}}
@@ -413,6 +436,7 @@ function gmSat(lat,lon){return'https://www.google.com/maps/@?api=1&map_action=ma
 function select(lat,lon,z,pk,tr,cu){st.sel={lat:lat,lon:lon};if(!cu)st.selCue=-1;var i=cellAt(lat,lon),h='<button class="x" id="pX" aria-label="Cerrar">×</button>';
   if(tr&&tr.rank)h+='<div class="row" style="background:#fff3c4;border-radius:8px;padding:6px 8px"><b>🥇 Lugar '+tr.rank+' de 20 en todo el mapa</b><br><span style="font-size:13px">'+esc(tr.why)+'</span></div>';
   if(tr)h+='<div class="row"><b>🪤 Trampa '+tr.id+' · '+tr.cal+'</b> · '+tyName(tr.ty)+'<br><span style="color:#5d5647;font-size:13px">El arroyo baja con '+tr.su+'% de pendiente y aquí se aplana a '+tr.sdn+'%: el agua pierde fuerza y suelta el oro.'+(tr.ty!=='q'?' Además se le une otro arroyo.':'')+' Cuenca de '+tr.km2+' km².'+(tr.src?' Fuente río arriba: '+esc(tr.src)+' a '+fmtD(tr.sd/1000)+'.':' Sin veta ni muestra alta registrada río arriba; está aquí por la roca y la química de la zona.')+'</span></div>';
+  if(tr&&tr.li)h+='<div class="row" style="background:#e3f2fd;border-radius:8px;padding:6px 8px"><b>🌊 Simulación de crecida</b> · relieve LiDAR 10 m<br><span style="font-size:13px;color:#1c3d5a">Con una lluvia fuerte (la de 10 años) bajan ~'+tr.q10+' m³/s por un cauce de ~'+tr.wd+' m de ancho y '+tr.hd+' m de agua. Río arriba el agua empuja el fondo con '+tr.tu+' Pa y aquí baja a '+tr.th+' Pa: <b>se deposita oro de '+fmtMM(tr.dmin)+' a '+fmtMM(tr.dmax)+'</b> ('+sizeName(tr.dmin,tr.dmax)+'); lo más fino sigue de largo. Estimación hidráulica, no medición.</span></div>';
   if(cu)h+='<div class="row"><b>💧 Muestra de '+cu.au+' ppb</b> · cuenca de '+cu.km2+' km² (marcada en azul)<br><span style="color:#5d5647;font-size:13px">El oro de esta muestra viene de esa cuenca. '+(cu.minas.length?'Dentro hay '+cu.minas.length+' mina'+(cu.minas.length>1?'s':'')+' registrada'+(cu.minas.length>1?'s':'')+': '+esc(cu.minas.map(function(m){return m.n;}).slice(0,5).join(', '))+'.':'No hay ninguna veta registrada dentro: el oro puede venir de una veta que nadie ha encontrado.')+' Busca río arriba del punto, en roca firme.</span></div>';
   if(pk)h+='<div class="row"><b>🎯 '+(PICK.indexOf(pk)+1)+'. '+esc(pk.n)+'</b> · probabilidad '+pk.pr+'<br><span style="color:#5d5647;font-size:13px">'+esc(pk.por)+'</span></div>';
   if(z)h+='<div class="row"><b>⭐ Zona '+z.id+'</b> · '+esc(z.ref)+' · '+z.km2.toFixed(1)+' km²<br><span style="color:#5d5647;font-size:13px">'+esc(zWhy(z))+(z.conc>0?' · '+Math.round(z.conc*100)+'% en concesión':'')+'</span></div>';
@@ -430,10 +454,40 @@ function select(lat,lon,z,pk,tr,cu){st.sel={lat:lat,lon:lon};if(!cu)st.selCue=-1
   if(pk&&!z){var pw=caution(lat,lon);if(pw)h+='<div class="row warn">⚠ '+pw+'</div>';}
   if(st.pos)h+='<div class="row">A '+fmtD(dist(st.pos.lat,st.pos.lon,lat,lon))+' de ti, al '+card(brg(st.pos.lat,st.pos.lon,lat,lon))+'</div>';
   h+='<div class="row co">'+lat.toFixed(5)+', '+lon.toFixed(5)+'</div>';
-  h+='<div class="btns"><a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">Cómo llegar</a><a class="btn" target="_blank" rel="noopener" href="'+gmSat(lat,lon)+'">Satélite</a><button class="btn" id="pR">Registrar aquí</button></div>';
+  h+='<div class="btns"><a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">Cómo llegar</a><a class="btn" target="_blank" rel="noopener" href="'+gmSat(lat,lon)+'">Satélite</a><button class="btn" id="pR">Registrar aquí</button><button class="btn" id="p3d">⛰ 3D</button></div>';
   var pop=$('pop');pop.innerHTML=h;pop.hidden=false;$('bAdd').hidden=true;$('fabs').hidden=true;
-  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};redraw();}
+  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};$('p3d').onclick=open3D;redraw();}
 function unselect(){st.sel=null;$('pop').hidden=true;$('bAdd').hidden=false;$('fabs').hidden=false;redraw();}
+
+/* ---------- vista 3D ---------- */
+var v3={on:false,hd:0,pitch:58,span:2200,lat:0,lon:0,drag:null};
+function elev3(lat,lon){var z=12,n=4096,fx=(lon+180)/360*n,r=lat*RAD,fy=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,tx=Math.floor(fx),ty=Math.floor(fy),t=eTile(z,tx,ty);if(!t.ok)return null;var px=Math.min(255,(fx-tx)*256),py=Math.min(255,(fy-ty)*256),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1),ax=px-x0,ay=py-y0,e=t.e;return e[y0*256+x0]*(1-ax)*(1-ay)+e[y0*256+x1]*ax*(1-ay)+e[y1*256+x0]*(1-ax)*ay+e[y1*256+x1]*ax*ay;}
+var somC=null;function somPix(){if(somC||!SOMBRA||!SOMBRA.naturalWidth)return somC;var c=document.createElement('canvas');c.width=SOMBRA.naturalWidth;c.height=SOMBRA.naturalHeight;var g=c.getContext('2d');g.drawImage(SOMBRA,0,0);somC={d:g.getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height};return somC;}
+function open3D(){var c=st.sel||st.pos||{lat:st.lat,lon:st.lon};v3.lat=c.lat;v3.lon=c.lon;v3.on=true;$('v3').hidden=false;draw3D();}
+function close3D(){v3.on=false;$('v3').hidden=true;}
+function draw3D(){if(!v3.on)return;var cv=$('v3c'),dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr;}var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0f1a24';g.fillRect(0,0,W,H);
+  var n=70,span=v3.span,cosL=Math.cos(v3.lat*RAD),mLat=1/111320,mLon=1/(111320*cosL),ch=Math.cos(v3.hd*RAD),shd=Math.sin(v3.hd*RAD),cp=Math.cos(v3.pitch*RAD),sp=Math.sin(v3.pitch*RAD),sc=Math.min(W,H*1.15)/span*0.92,cx=W/2,cy=H*0.62,z0=null,miss=0;
+  var pts=new Array(n*n),zs=new Float32Array(n*n),sm=somPix(),sh=R2?R2.shade:null;
+  for(var j=0;j<n;j++)for(var i=0;i<n;i++){var dx=(i/(n-1)-0.5)*span,dy=(0.5-j/(n-1))*span,lat=v3.lat+dy*mLat,lon=v3.lon+dx*mLon,z=elev3(lat,lon);if(z==null){miss++;z=0;}if(z0==null)z0=z;zs[j*n+i]=z;var xr=dx*ch-dy*shd,yr=dx*shd+dy*ch;pts[j*n+i]=[cx+xr*sc,cy-yr*sc*cp-(z-z0)*sc*sp*1.3,yr,lat,lon];}
+  if(miss>n*n*0.3){g.fillStyle='#fff';g.font='16px system-ui';g.textAlign='center';g.fillText('Cargando relieve… (necesita internet la primera vez)',W/2,H/2);$('v3t').textContent='';return;}
+  var cells=[];for(var j2=0;j2<n-1;j2++)for(var i2=0;i2<n-1;i2++)cells.push([j2*n+i2,pts[j2*n+i2][2]+pts[(j2+1)*n+i2+1][2]]);cells.sort(function(a,b){return b[1]-a[1];});
+  var step=span/(n-1);
+  for(var k=0;k<cells.length;k++){var q=cells[k][0],a=pts[q],b=pts[q+1],c=pts[q+n+1],d=pts[q+n];var col=null;
+    if(sm&&sh){var la=(a[3]+c[3])/2,lo=(a[4]+c[4])/2;if(lo>=sh.lon0&&lo<=sh.lon1&&la>=sh.lat0&&la<=sh.lat1){var px=Math.floor((lo-sh.lon0)/(sh.lon1-sh.lon0)*sm.w),py=Math.floor((wy(la)-wy(sh.lat1))/(wy(sh.lat0)-wy(sh.lat1))*sm.h);if(px>=0&&py>=0&&px<sm.w&&py<sm.h){var o=(py*sm.w+px)*4;col='rgb('+sm.d[o]+','+sm.d[o+1]+','+sm.d[o+2]+')';}}}
+    if(!col){var zx=(zs[q+1]-zs[q])/step,zy=(zs[q]-zs[q+n])/step,nl=Math.sqrt(zx*zx+zy*zy+1),li=Math.max(0.12,(-zx*0.5+zy*0.5+0.7)/nl);var v=Math.round(200*li);col='rgb('+(v+30)+','+(v+20)+','+v+')';}
+    g.fillStyle=col;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(c[0],c[1]);g.lineTo(d[0],d[1]);g.closePath();g.fill();}
+  // marcadores
+  function proj(lat,lon){var dx=(lon-v3.lon)/mLon,dy=(lat-v3.lat)/mLat;if(Math.abs(dx)>span/2||Math.abs(dy)>span/2)return null;var z=elev3(lat,lon);if(z==null)z=z0;var xr=dx*ch-dy*shd,yr=dx*shd+dy*ch;return [cx+xr*sc,cy-yr*sc*cp-(z-z0)*sc*sp*1.3];}
+  if(st.streams)for(var s2=0;s2<STR.length;s2++){var ln=STR[s2];if(ln.b[0]>v3.lon+span*mLon||ln.b[2]<v3.lon-span*mLon||ln.b[1]>v3.lat+span*mLat||ln.b[3]<v3.lat-span*mLat)continue;g.beginPath();var pen=false;for(var p2=0;p2<ln.p.length;p2++){var pp=proj(ln.p[p2][1],ln.p[p2][0]);if(!pp){pen=false;continue;}if(pen)g.lineTo(pp[0],pp[1]);else g.moveTo(pp[0],pp[1]);pen=true;}g.lineWidth=1.5+ln.w*0.5;g.strokeStyle=ln.li&&ln.tau<=20?'rgba(255,150,40,.95)':'rgba(70,160,255,.9)';g.stroke();}
+  g.font='700 12px system-ui';g.textAlign='center';
+  if(st.traps)for(var t2=0;t2<TRP.length;t2++){var tr=TRP[t2],pt=proj(tr.lat,tr.lon);if(!pt)continue;g.beginPath();g.moveTo(pt[0]-6,pt[1]-9);g.lineTo(pt[0]+6,pt[1]-9);g.lineTo(pt[0],pt[1]+1);g.closePath();g.fillStyle=tcol(tr);g.fill();g.strokeStyle='#fff';g.lineWidth=1.2;g.stroke();if(tr.rank){g.beginPath();g.arc(pt[0],pt[1]-22,10,0,6.283);g.fillStyle='#ffd54a';g.fill();g.strokeStyle='#1c1915';g.lineWidth=2;g.stroke();g.fillStyle='#1c1915';g.fillText(String(tr.rank),pt[0],pt[1]-18);}}
+  if(st.pos){var pu=proj(st.pos.lat,st.pos.lon);if(pu){g.beginPath();g.arc(pu[0],pu[1],7,0,6.283);g.fillStyle='#1a73e8';g.fill();g.strokeStyle='#fff';g.lineWidth=2.5;g.stroke();}}
+  if(st.sel){var ps=proj(st.sel.lat,st.sel.lon);if(ps){g.beginPath();g.arc(ps[0],ps[1],5,0,6.283);g.fillStyle='#ff1744';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();}}
+  g.fillStyle='#fff';g.textAlign='left';g.font='12px system-ui';
+  var nm=['N','NE','E','SE','S','SO','O','NO'][Math.round(((v3.hd%360)+360)%360/45)%8];
+  $('v3t').textContent='Vista 3D · '+(span/1000).toFixed(1)+' km de ancho · mirando al '+nm+' · arrastra para girar';}
+$('b3d').onclick=open3D;$('v3x').onclick=close3D;$('v3l').onclick=function(){v3.hd-=30;draw3D();};$('v3r').onclick=function(){v3.hd+=30;draw3D();};$('v3i').onclick=function(){v3.span=Math.max(800,v3.span/1.4);draw3D();};$('v3o').onclick=function(){v3.span=Math.min(8000,v3.span*1.4);draw3D();};
+(function(){var c=$('v3c');c.addEventListener('pointerdown',function(e){v3.drag={x:e.clientX,y:e.clientY,hd:v3.hd,p:v3.pitch};c.setPointerCapture(e.pointerId);});c.addEventListener('pointermove',function(e){if(!v3.drag)return;v3.hd=v3.drag.hd+(e.clientX-v3.drag.x)*0.4;v3.pitch=Math.max(25,Math.min(75,v3.drag.p-(e.clientY-v3.drag.y)*0.2));draw3D();});c.addEventListener('pointerup',function(){v3.drag=null;});c.addEventListener('wheel',function(e){e.preventDefault();v3.span=Math.max(800,Math.min(8000,v3.span*(e.deltaY>0?1.2:1/1.2)));draw3D();},{passive:false});})();
 
 /* ---------- ubicación ---------- */
 var watch=null,lastCell=-2,wake=null;
@@ -557,8 +611,8 @@ function renderZ(){var P=st.pos,F=st.zf,list=ZON.slice();
     Array.prototype.forEach.call(e2.querySelectorAll('[data-pl]'),function(b){b.onclick=function(){var pl=PLANES[+b.dataset.pl],a=pl.g[0];setTab('');st.follow=false;updLoc();goTo(a.lat,a.lon,12.5);select(a.lat,a.lon,null,null,a);};});
     return;}
   if(st.zp==='traps'&&REL){var tl=TRP.slice();if(P){tl.forEach(function(t){t.d=dist(P.lat,P.lon,t.lat,t.lon);});if(st.zs==='near')tl.sort(function(a,b){return a.d-b.d;});}
-    h+='<div class="seg"><button data-ts="score"'+(st.zs!=='near'?' class="on"':'')+'>Mejores</button><button data-ts="near"'+(st.zs==='near'?' class="on"':'')+'>Más cerca de mí</button></div><p style="margin:0 0 6px;color:#5d5647">Lugares del arroyo donde el agua pierde fuerza y suelta el oro (quiebres de pendiente y confluencias), calculados con el relieve y a menos de 5 km río abajo de una veta o muestra alta. Son '+TRP.length+'.</p>';
-    tl.slice(0,60).forEach(function(t){var pw=caution(t.lat,t.lon),ci=cellAt(t.lat,t.lon);h+='<button class="zi" data-tr="'+(t.id-1)+'"><span class="n" style="background:'+(t.sc>=3?'#d84315':t.sc>=2.3?'#f4511e':'#ff8a65')+'">'+t.id+'</span><span class="t">Trampa '+t.id+' · '+t.cal+(pw?'<span class="tag w">PRECAUCIÓN</span>':'')+(ci>=0&&MSK[ci]===1?'<span class="tag" style="background:#fbe9e7;color:#b3261e">CONCESIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(t.d):'')+'</span><span class="s">'+tyName(t.ty)+' · cuenca '+t.km2+' km² · '+(t.src?esc(t.src)+' a '+fmtD(t.sd/1000)+' río arriba':'sin fuente registrada')+'</span></button>';});
+    h+='<div class="seg"><button data-ts="score"'+(st.zs!=='near'?' class="on"':'')+'>Mejores</button><button data-ts="near"'+(st.zs==='near'?' class="on"':'')+'>Más cerca de mí</button></div><p style="margin:0 0 6px;color:#5d5647">Lugares del arroyo donde el agua pierde fuerza y suelta el oro (quiebres de pendiente y confluencias), calculados con el relieve. En Real del Castillo, Laberinto, Jacalitos y Ojos Negros se usó LiDAR de INEGI a 10 m con simulación de crecida (arroyo naranja = el agua pierde fuerza y suelta el oro). Son '+TRP.length+'.</p>';
+    tl.slice(0,60).forEach(function(t){var pw=caution(t.lat,t.lon),ci=cellAt(t.lat,t.lon);h+='<button class="zi" data-tr="'+(t.id-1)+'"><span class="n" style="background:'+tcol(t)+'">'+t.id+'</span><span class="t">Trampa '+t.id+' · '+t.cal+(pw?'<span class="tag w">PRECAUCIÓN</span>':'')+(ci>=0&&MSK[ci]===1?'<span class="tag" style="background:#fbe9e7;color:#b3261e">CONCESIÓN</span>':'')+'</span><span class="d">'+(P?fmtD(t.d):'')+'</span><span class="s">'+tyName(t.ty)+' · cuenca '+t.km2+' km² · '+(t.src?esc(t.src)+' a '+fmtD(t.sd/1000)+' río arriba':'sin fuente registrada')+(t.li?' · LiDAR: oro de '+fmtMM(t.dmin)+' a '+fmtMM(t.dmax):'')+'</span></button>';});
     var e1=$('shZ');e1.innerHTML=h;
     Array.prototype.forEach.call(e1.querySelectorAll('.chips button'),function(b){b.onclick=function(){if(b.dataset.p==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}applyPreset(b.dataset.p);renderZ();};});
     Array.prototype.forEach.call(e1.querySelectorAll('[data-ts]'),function(b){b.onclick=function(){if(b.dataset.ts==='near'&&!st.pos){toast('Activa tu ubicación con ◎');return;}st.zs=b.dataset.ts;renderZ();};});
@@ -625,10 +679,10 @@ function renderM(){
   h+='<h3>Teléfono</h3><div class="btns"><button class="btn" id="mC">Activar brújula</button><button class="btn" id="mW">'+(cfg('wake',false)?'Pantalla: siempre encendida':'Mantener pantalla encendida')+'</button></div><div class="btns"><button class="btn dan" id="mTc">Borrar recorrido</button></div>';
   h+='<h3>Leyenda</h3><div class="lg">';
   for(var i=5;i>=1;i--)h+='<span style="background:'+LV[i].h+'"></span><div><b>'+i+' · '+LV[i].t+'</b></div>';
-  h+='<span style="background:#ebe4d2"></span><div><b>0</b> · Bajo o sin datos</div><span style="background:#ffd54a;border-radius:50%;border:2px solid #1c1915"></span><div>Mejores lugares (1 a 20): puntaje total de trampa, veta, química y nivel</div><span style="background:#f4511e;clip-path:polygon(0 0,100% 0,50% 100%)"></span><div>Trampa de oro: quiebre de pendiente o confluencia (más oscuro = mejor)</div><span style="background:#1565c0;height:4px;border-radius:2px;align-self:center"></span><div>Arroyo calculado del relieve (más grueso = más cuenca)</div><span style="background:rgba(21,101,192,.3);border:1px solid #1565c0"></span><div>Cuenca de una muestra: de ahí viene su oro (toca el punto azul)</div><span style="background:#1c1915;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.85)"></span><div>Punto recomendado por Claude (numerado por probabilidad)</div><span style="background:#e0a82e;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></span><div>Zona recomendada: veta cerca y arroyo con 40 ppb o más (o placer); en rojo si está en concesión</div><span style="background:#55555a"></span><div>Concesión minera registrada</div><span style="background:#4f8f6a"></span><div>Área natural protegida</div><span style="background:#1c1915;border-radius:0;transform:rotate(45deg) scale(.7)"></span><div>Mina de oro en veta</div><span style="background:#ffd54a;border-radius:50%"></span><div>Placer de oro</div><span style="background:#1565c0;border-radius:50%"></span><div>Arroyo con oro medido (ppb)</div></div>';
-  h+='<h3>Relieve y trampas</h3><p>Con el modelo de elevación (SRTM, 65 m por pixel) calculé hacia dónde escurre cada punto, los arroyos y sus cuencas. Una trampa es un tramo del arroyo donde la pendiente cae a la mitad o se junta otro arroyo: ahí el agua pierde fuerza y suelta el oro. Solo se marcan las que están a menos de 5 km río abajo de una veta, placer o muestra alta, o en celdas de nivel 3 o más. "Muy buena" = quiebre fuerte con fuente a menos de 2 km. Al tocar un punto azul se pinta su cuenca: todo el oro de esa muestra viene de ahí.</p><p>Con el GPS, el panel de arriba te dice la trampa más cercana y tu altitud. No incluye el ancho del cauce ni la roca del fondo: eso lo ves tú en el lugar.</p><h3>Oro esperado</h3><p>En la ficha de cada punto, "Oro esperado" es una estimación según la distancia a la veta más cercana, los placeres y el oro medido en arroyos: pegado a la veta el oro es grueso (granos, pepitas chicas, cuarzo con oro); río abajo se vuelve hojuelas y polvo. No es una medición.</p><h3>Estrellas y etiquetas</h3><p>Las estrellas marcan las zonas de nivel 4 o 5 con veta de oro a menos de 2.5 km y arroyo con 40 ppb o más (o placer registrado). Una zona puede estar dentro de una concesión o tener aviso de precaución: se indica con etiqueta, pero no se oculta.</p><h3>Etiqueta PEPITAS</h3><p>Sale cuando la zona tiene vetas o placeres registrados a menos de 2.5 km y arroyos con oro alto cerca: ahí el oro suele ser más grueso. Es una pista, no una medición.</p><h3>Cómo se calculó</h3><p>Cada celda mide unos 500 m. El nivel combina dos datos oficiales del Servicio Geológico Mexicano: la química de 1,240 muestras de arroyo (oro y sus acompañantes: arsénico, tungsteno, bismuto, antimonio, telurio, plata) y la cercanía a roca metamórfica, que es donde se formaron las vetas.</p><p>Prueba: de 124 minas de oro conocidas, el 48% cae en celdas de nivel 3 a 5, que ocupan el 13% del área con datos. Es casi 4 veces mejor que buscar al azar, pero no es garantía.</p><p>Todavía no incluye relieve, imágenes de satélite ni magnetometría.</p>';
+  h+='<span style="background:#ebe4d2"></span><div><b>0</b> · Bajo o sin datos</div><span style="background:#ffd54a;border-radius:50%;border:2px solid #1c1915"></span><div>Mejores lugares (1 a 20): puntaje total de trampa, veta, química y nivel</div><span style="background:#f4511e;clip-path:polygon(0 0,100% 0,50% 100%)"></span><div>Trampa de oro: quiebre de pendiente o confluencia (más oscuro = mejor)</div><span style="background:#1565c0;height:4px;border-radius:2px;align-self:center"></span><div>Arroyo calculado del relieve (más grueso = más cuenca)</div><span style="background:#e67800;height:4px;border-radius:2px;align-self:center"></span><div>Tramo donde la crecida pierde fuerza (LiDAR): ahí se asienta el oro</div><span style="background:rgba(21,101,192,.3);border:1px solid #1565c0"></span><div>Cuenca de una muestra: de ahí viene su oro (toca el punto azul)</div><span style="background:#1c1915;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.85)"></span><div>Punto recomendado por Claude (numerado por probabilidad)</div><span style="background:#e0a82e;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></span><div>Zona recomendada: veta cerca y arroyo con 40 ppb o más (o placer); en rojo si está en concesión</div><span style="background:#55555a"></span><div>Concesión minera registrada</div><span style="background:#4f8f6a"></span><div>Área natural protegida</div><span style="background:#1c1915;border-radius:0;transform:rotate(45deg) scale(.7)"></span><div>Mina de oro en veta</div><span style="background:#ffd54a;border-radius:50%"></span><div>Placer de oro</div><span style="background:#1565c0;border-radius:50%"></span><div>Arroyo con oro medido (ppb)</div></div>';
+  h+='<h3>Relieve LiDAR y simulación de crecida</h3><p>En Real del Castillo, Laberinto, Jacalitos y Ojos Negros el relieve viene del LiDAR de 5 m de INEGI (20 cartas 1:10 000) remuestreado a 10 m: 6 veces más fino que el resto del mapa. Con ese relieve calculé para cada tramo de arroyo el caudal de una lluvia fuerte (la de 10 años, fórmula del USGS para el sur de California), el ancho y la profundidad del agua y la fuerza con que empuja el fondo (esfuerzo cortante). El oro se mueve cuando esa fuerza supera su umbral según el tamaño (0.1 mm ≈ 10 Pa, 1 mm ≈ 30 Pa, 3 mm ≈ 50 Pa). Una trampa LiDAR es donde la fuerza cae: la ficha dice qué tamaños de oro se quedan ahí. Es una estimación hidráulica, no una medición. El botón ⛰3D muestra el terreno inclinado.</p><h3>Relieve y trampas</h3><p>Fuera de esa zona, con el modelo de elevación (SRTM, 65 m por pixel) calculé hacia dónde escurre cada punto, los arroyos y sus cuencas. Una trampa es un tramo del arroyo donde la pendiente cae a la mitad o se junta otro arroyo: ahí el agua pierde fuerza y suelta el oro. Solo se marcan las que están a menos de 5 km río abajo de una veta, placer o muestra alta, o en celdas de nivel 3 o más. "Muy buena" = quiebre fuerte con fuente a menos de 2 km. Al tocar un punto azul se pinta su cuenca: todo el oro de esa muestra viene de ahí.</p><p>Con el GPS, el panel de arriba te dice la trampa más cercana y tu altitud. No incluye el ancho del cauce ni la roca del fondo: eso lo ves tú en el lugar.</p><h3>Oro esperado</h3><p>En la ficha de cada punto, "Oro esperado" es una estimación según la distancia a la veta más cercana, los placeres y el oro medido en arroyos: pegado a la veta el oro es grueso (granos, pepitas chicas, cuarzo con oro); río abajo se vuelve hojuelas y polvo. No es una medición.</p><h3>Estrellas y etiquetas</h3><p>Las estrellas marcan las zonas de nivel 4 o 5 con veta de oro a menos de 2.5 km y arroyo con 40 ppb o más (o placer registrado). Una zona puede estar dentro de una concesión o tener aviso de precaución: se indica con etiqueta, pero no se oculta.</p><h3>Etiqueta PEPITAS</h3><p>Sale cuando la zona tiene vetas o placeres registrados a menos de 2.5 km y arroyos con oro alto cerca: ahí el oro suele ser más grueso. Es una pista, no una medición.</p><h3>Cómo se calculó</h3><p>Cada celda mide unos 500 m. El nivel combina dos datos oficiales del Servicio Geológico Mexicano: la química de 1,240 muestras de arroyo (oro y sus acompañantes: arsénico, tungsteno, bismuto, antimonio, telurio, plata) y la cercanía a roca metamórfica, que es donde se formaron las vetas.</p><p>Prueba: de 124 minas de oro conocidas, el 48% cae en celdas de nivel 3 a 5, que ocupan el 13% del área con datos. Es casi 4 veces mejor que buscar al azar, pero no es garantía.</p><p>Todavía no incluye relieve, imágenes de satélite ni magnetometría.</p>';
   h+='<h3>Avisos</h3><p><b>Ley.</b> Extraer minerales sin ser titular de la concesión está penado por la Ley de Minería. Las concesiones son de CartoMinMex al '+D.FECHA+' y están redondeadas a celdas de 500 m: confirma el punto exacto en CartoMinMex. Pide permiso al dueño o al ejido. Esto no es asesoría legal.</p><p><b>Seguridad.</b> Solo se revisó Ojos Negros, Real del Castillo, Sierra de Juárez y el acceso a El Álamo (dic 2026). El resto del mapa no tiene revisión. Ve acompañado, de día y avisa a alguien.</p><p><b>GPS.</b> Funciona sin señal de celular, con la app abierta y la pantalla encendida.</p>';
-  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex, Secretaría de Economía (CartoMinMex) y elevación SRTM vía Mapzen/AWS Terrain Tiles. Mapa de calles © OpenStreetMap. Versión 2.1 · '+D.FECHA+'</p>';
+  h+='<p style="color:#6a6252;font-size:12.5px">Datos: SGM GeoInfoMex, Secretaría de Economía (CartoMinMex) y elevación SRTM vía Mapzen/AWS Terrain Tiles y LiDAR 5 m de INEGI (Real del Castillo–Ojos Negros). Mapa de calles © OpenStreetMap. Versión 3.0 · '+D.FECHA+'</p>';
   var e=$('shM');e.innerHTML=h;
   Array.prototype.forEach.call($('mMin').querySelectorAll('button'),function(b){b.onclick=function(){st.min=+b.dataset.v;setCfg('min',st.min);lastCell=-2;updTop();redraw();renderM();};});
   function bind(id,key,after){$(id).onclick=function(){st[key]=!st[key];setCfg(key,st[key]);if(after)after();redraw();renderM();};}
@@ -652,7 +706,7 @@ applyPreset(REL?'best':'picks');
   if(cfg('wake',false))setWake(true);
   if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!window.__rl){window.__rl=1;location.reload();}});navigator.serviceWorker.register('sw.js').then(function(r){r.update();}).catch(function(){});}
 })();
-window.__oro={st:st,ZON:ZON,LOG:function(){return LOG;},select:select,setTab:setTab,goTo:goTo};
+window.__oro={st:st,ZON:ZON,LOG:function(){return LOG;},select:select,setTab:setTab,goTo:goTo,TRP:function(){return TRP;},STR:function(){return STR;},BEST:function(){return BEST;},open3D:open3D};
 })();
 </script>
 </body>
