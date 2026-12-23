@@ -1,5 +1,5 @@
-BUSCADOR DE ORO - version 6.2 (23 dic 2026)
-Regiones de Mexico y Estados Unidos (Baja California, Baja California Sur, California sur y las que se vayan
+BUSCADOR DE ORO - version 6.3 (23 dic 2026)
+Regiones de Mexico y Estados Unidos (Baja California, Baja California Sur, California sur, Arizona y las que se vayan
 agregando). Novedades: trabajos viejos (LiDAR), historia (documentos antiguos), lluvia reciente (Open-Meteo),
 bitacora que aprende (ajuste personal) y regiones que pueden vivir en otro servidor.
 
@@ -94,3 +94,15 @@ CLAIMS, CONCESIONES Y CAPAS NUEVAS (v6.1 y v6.2)
 - Capas apagadas al abrir: "Placer reclamado antes" y "Oro medido en barrenos". "Cobertura total" se abre desde Lugares.
 - Zonas con contaminante: archivos /home/claude/legal/zona_*.json, en el formato de ZONAS_MUN.
 - Pruebas: test_v3.py, test_v31.py y test_v6.py (que llama a test_limites.py y test_v62.py). ORO_OUT elige la carpeta.
+
+------------------------------------------------------------------------------------------------
+VERSION 6.3
+------------------------------------------------------------------------------------------------
+- Armar: /home/claude/claims/rearma63.sh (revisa que las listas sean de la misma corrida, arma en rel63/app y comprueba; --bateria corre las pruebas).
+- Region nueva: Arizona. Zonas con contaminante por region: r/<id>/zonas.js, de /home/claude/filtro/contaminadas_<id>.json.
+- regiones.js "cob": que parte de cada cuadro de 0.05 grados es de la region (los recuadros de estados vecinos se enciman).
+- "v" (distrito) y "vx" (explain.js): cambian la direccion del archivo cuando cambia su contenido. versiones_base.json son las huellas de v6.2.
+- La alteracion Sentinel-2 da 0 puntos. claims/listas63/<id>/mejores.js son las listas recalculadas de las regiones cuyo mejores.py todavia la suma;
+  claims/listas63/retirar.json son sitios quitados a mano.
+- "Guardar para usar sin internet": lista de distritos. No baja el mapa de calles (las reglas de OpenStreetMap no permiten bajarlo en bloque).
+- Prueba nueva: test_v63.py (SOLO=carga,memoria,gps,textos,busca,offline).

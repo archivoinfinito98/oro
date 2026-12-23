@@ -1,10 +1,12 @@
-/* Buscador de oro v6.0: la app busca primero la versión nueva; sin internet usa la copia guardada.
+/* Buscador de oro v6.3: la app busca primero la versión nueva; sin internet usa la copia guardada.
    El cascarón y el núcleo de Baja California se guardan al instalar; el núcleo de las otras regiones
    (r/<id>/data.js, distritos.js, mejores.js, arroyos60.js, historia.js) se guarda al usarlo por primera vez (red primero).
-   Los distritos (r/<id>/d<n>/…: relieve, sombra, alteración, trabajos) y explain.js no cambian entre versiones: copia guardada primero.
+   Los distritos (r/<id>/d<n>/…: relieve, sombra, alteración) y explain.js: copia guardada primero. Si cambian, build.py les pone otro
+   ?v=… y se bajan de nuevo; sin señal sirve la copia vieja. trabajos.js y claims.js: primero la red.
+   Al actualizar la app, las regiones ya descargadas pasan a la copia nueva: no se pierden aunque no haya señal.
    Regiones en otro servidor: build.py mete aquí sus direcciones ("base" de regiones.js) en BASES; esas URLs se tratan
    igual que r/<id>/ (los scripts llegan "opacos" y también se guardan; las imágenes se piden con CORS). */
-const APP = 'oro-app-v15';
+const APP = 'oro-app-v16';
 const DIST = 'oro-regiones-v1';
 const TILES = 'oro-tiles-v1';
 const BASES = [];
@@ -18,7 +20,14 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES && k !== DIST).map(k => caches.delete(k))))
+      .then(async ks => {
+        const n = await caches.open(APP);
+        for (const k of ks.filter(k => /^oro-app-/.test(k) && k !== APP)) {
+          const v = await caches.open(k);
+          for (const q of await v.keys()) if (/\/r\//.test(q.url) && !(await n.match(q))) { const x = await v.match(q); if (x) await n.put(q, x); }
+        }
+        return Promise.all(ks.filter(k => k !== APP && k !== TILES && k !== DIST).map(k => caches.delete(k)));
+      })
       .then(() => self.clients.claim())
   );
 });
@@ -56,7 +65,7 @@ self.addEventListener('fetch', e => {
   if (path == null) return;   // Open-Meteo y demás: sin service worker (la app guarda la lluvia en localStorage)
 
   // Límites de claims/concesiones: cambian con cada consulta al registro, así que van primero a la red; sin señal, la copia guardada
-  if (/\/r\/[^/]+\/d\d+\/claims\.js$/.test(path)) {
+  if (/\/r\/[^/]+\/d\d+\/(claims|trabajos)\.js$/.test(path)) {
     e.respondWith(
       caches.open(DIST).then(async c => {
         try { const r = await withTimeout(fetch(req), 6000); if (good(r)) { c.put(req, r.clone()); return r; } } catch (err) {}
@@ -73,10 +82,10 @@ self.addEventListener('fetch', e => {
   if (/\/r\/[^/]+\/d\d+\//.test(path) || /\/r\/[^/]+\/explain\.js$/.test(path)) {
     e.respondWith(
       caches.open(DIST).then(async c => {
-        const hit = await c.match(req, { ignoreSearch: true });
+        const hit = await c.match(req);
         if (hit) return hit;
-        try { const r = await fetch(req); if (good(r)) c.put(req, r.clone()); return r; }
-        catch (err) { return new Response('', { status: 504 }); }
+        try { const r = await fetch(req); if (good(r)) { if (u.search) await c.delete(req, { ignoreSearch: true }); await c.put(req, r.clone()); } return r; }
+        catch (err) { return (await c.match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
       })
     );
     return;
@@ -85,14 +94,18 @@ self.addEventListener('fetch', e => {
   // La app y el núcleo de cada región (también historia.js): primero internet (4 s), si no responde se usa la copia guardada
   e.respondWith(
     caches.open(APP).then(async c => {
+      const net = fetch(req, { cache: 'no-cache' });
       try {
-        const r = await withTimeout(fetch(req, { cache: 'no-cache' }), 4000);
-        if (good(r)) { c.put(req, r.clone()); return r; }
+        const r = await withTimeout(net, 4000);
+        if (good(r)) { await c.put(req, r.clone()); return r; }
         throw new Error('bad');
       } catch (err) {
         const hit = await c.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        if (/\/r\//.test(path)) return new Response('', { status: 504 });
+        if (/\/r\//.test(path)) {   // señal lenta y sin copia guardada: se espera lo que haga falta
+          try { const r = await net; if (good(r)) { await c.put(req, r.clone()); return r; } } catch (e2) {}
+          return new Response('', { status: 504 });
+        }
         return (await c.match('index.html')) || new Response('Sin conexión', { status: 503 });
       }
     })

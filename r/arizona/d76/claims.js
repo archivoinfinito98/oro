@@ -1,0 +1,1 @@
+window.LIMITES_ARIZONA_D76={"F":"23 dic 2026","box":[-110.2,32.689,-109.965,32.855],"pad":1000.0,"P":[[38.9,"-6jy59,1yb3p,-bz,a,0,-9t,bz,-7"]],"C":["AZ106863252|L|F|BLUE DONKEY|9.2||4.1|0"],"Z":[["Santa Teresa Wilderness","USFS","-6k6wq,1yfsc,64,l,-166,0,0,-93"],["Santa Teresa Wilderness","WA","-6k6wq,1yfsc,64,l,-166,0,0,-93"]]};

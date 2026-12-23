@@ -1,0 +1,1 @@
+window.LIMITES_ARIZONA_D67={"F":"23 dic 2026","box":[-111.697,33.074,-111.515,33.231],"pad":1000.0,"P":[],"C":[],"Z":[["Gila River Indian Reservation","TRIB","-6ndqm,1z630,-1on,2,0,-arv,es2,0,-15,443,-d2k,-1o"]]};

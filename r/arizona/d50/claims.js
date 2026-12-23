@@ -1,0 +1,1 @@
+window.LIMITES_ARIZONA_D50={"F":"23 dic 2026","box":[-111.957,32.46,-111.794,32.668],"pad":1000.0,"P":[],"C":[],"Z":[["Tohono O'odham Nation Reservation","TRIB","-6nlyq,1xo84,-a,d5d,-dia,0,0,-hfu,dbi,0,-6,367,1e,14a"]]};

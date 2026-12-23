@@ -1,0 +1,1 @@
+window.LIMITES_ARIZONA_D79={"F":"23 dic 2026","box":[-111.626,33.913,-111.402,34.05],"pad":1000.0,"P":[],"C":[],"Z":[["Mazatzal Wilderness","USFS","-6msx6,20wp6,-f,3b7,-h0q,0,0,-6ov,ux,0,-a,-28k,1cc,0,-a,-28k,1cc,0,-7,-sn,6pc,0,j,6c3,1d6,k,-a,28k"],["Mazatzal Wilderness","WA","-6msx6,20wp6,-f,3b7,-h0q,0,0,-6ov,ux,0,-a,-28k,1cc,0,-a,-28k,1cc,0,-7,-sn,6pc,0,j,6c3,1d6,k,-a,28k"]]};

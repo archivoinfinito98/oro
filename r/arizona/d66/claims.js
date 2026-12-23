@@ -1,0 +1,1 @@
+window.LIMITES_ARIZONA_D66={"F":"23 dic 2026","box":[-114.175,32.441,-113.927,32.631],"pad":1000.0,"P":[],"C":[],"Z":[["Barry Goldwater Range","DOD","-6sl96,1xwzy,-5d8,-6,0,-eix,ks4,0,0,g1u,-9h0,0,0,-dx,-3ys,-a,a,-k0,-1zo,-k"]]};
