@@ -1,7 +1,9 @@
-/* Buscador de oro: la app busca primero la versión nueva; sin internet usa la copia guardada */
-const APP = 'oro-app-v10';
+/* Buscador de oro v4.1: la app busca primero la versión nueva; sin internet usa la copia guardada.
+   Los distritos se guardan al usarlos por primera vez. */
+const APP = 'oro-app-v11';
+const DIST = 'oro-distritos-v1';
 const TILES = 'oro-tiles-v1';
-const SHELL = ['./', 'index.html', 'relieve.js', 'relieve2.js', 'sombra.jpg', 'alteracion.js', 'alteracion.png', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const SHELL = ['./', 'index.html', 'distritos.js', 'mejores.js', 'arroyos60.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -10,7 +12,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES && k !== DIST).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -29,6 +31,20 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       caches.open(TILES).then(async c => {
         const hit = await c.match(req);
+        if (hit) return hit;
+        try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
+        catch (err) { return new Response('', { status: 504 }); }
+      })
+    );
+    return;
+  }
+
+  // Distritos (d<id>/relieve.js, sombra.jpg, alteracion.*) y la explicación por celda: se guardan la
+  // primera vez que se usan y después se sirven de la copia guardada (no cambian entre versiones)
+  if (u.origin === self.location.origin && (/\/d\d+\//.test(u.pathname) || /\/explain\.js$/.test(u.pathname))) {
+    e.respondWith(
+      caches.open(DIST).then(async c => {
+        const hit = await c.match(req, { ignoreSearch: true });
         if (hit) return hit;
         try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
         catch (err) { return new Response('', { status: 504 }); }

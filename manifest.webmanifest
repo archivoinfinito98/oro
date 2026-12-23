@@ -2,7 +2,7 @@
  "name": "Buscador de oro",
  "short_name": "Oro",
  "lang": "es",
- "description": "Mapa de probabilidad de oro de Tijuana a El Álamo, con GPS y bitácora.",
+ "description": "Mapa de probabilidad de oro de todo Baja California, con GPS y bitácora.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
