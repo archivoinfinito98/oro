@@ -37,18 +37,18 @@ async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 
   if(selD.length>6){const step=selD.length/6;selD=[0,1,2,3,4,5].map(i=>selD[Math.floor(i*step)]);}
   const sel=selD.map(d=>byDate[d]);
   ALT.dates=selD;log('fechas usadas: '+selD.join(', '));
-  const N=COLS*ROWS;const accI=[],accF=[],accC=[];for(let k=0;k<N;k++){accI.push([]);accF.push([]);accC.push([]);}
+  const N=COLS*ROWS;const MD=6;const accI=new Float32Array(N*MD),accF=new Float32Array(N*MD),accC=new Float32Array(N*MD);
   const cnt=new Uint8Array(N);const ndMax=new Float32Array(N).fill(-1);
   async function readMerged(items,key,lvl){let out=null;for(const f of items){const d=await readBand(f.assets[key].href,lvl);if(!out){out=d;}else{for(let k=0;k<out.length;k++)if(!out[k]&&d[k])out[k]=d[k];}}return out;}
   for(const items of sel){const f=items[0];const off=f.properties['earthsearch:boa_offset_applied']?0:-1000;log('leyendo '+f.properties.datetime.slice(0,10)+' ('+items.length+' escena'+(items.length>1?'s':'')+') offset '+off);
     const [b2,b4,b8,b11,b12,scl]=await Promise.all([readMerged(items,'blue',1),readMerged(items,'red',1),readMerged(items,'nir',1),readMerged(items,'swir16',0),readMerged(items,'swir22',0),readMerged(items,'scl',0)]);
     let used=0;for(let k=0;k<N;k++){const s=scl[k];if(!(s===4||s===5||s===7))continue;const B2=b2[k]+off,B4=b4[k]+off,B8=b8[k]+off,B11=b11[k]+off,B12=b12[k]+off;if(B2<=0||B4<=0||B8<=0||B11<=0||B12<=0)continue;
       const ndvi=(B8-B4)/(B8+B4);if(ndvi>ndMax[k])ndMax[k]=ndvi;if(ndvi>0.33)continue;if(B4>5500)continue;
-      accI[k].push(B4/B2);accF[k].push(B11/B8);accC[k].push(B11/B12);cnt[k]++;used++;}
+      if(cnt[k]>=MD)continue;const q=k*MD+cnt[k];accI[q]=B4/B2;accF[q]=B11/B8;accC[q]=B11/B12;cnt[k]++;used++;}
     log('  píxeles válidos: '+used);}
-  function med(a){if(!a.length)return NaN;a.sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;}
+  function med(A,k,n){const a=Array.from(A.subarray(k*MD,k*MD+n)).sort((x,y)=>x-y);const m=n>>1;return n%2?a[m]:(a[m-1]+a[m])/2;}
   const I=new Float32Array(N),F=new Float32Array(N),C=new Float32Array(N);let nv=0;
-  for(let k=0;k<N;k++){if(cnt[k]<2||ndMax[k]>0.45){I[k]=F[k]=C[k]=NaN;continue;}I[k]=med(accI[k]);F[k]=med(accF[k]);C[k]=med(accC[k]);nv++;accI[k]=accF[k]=accC[k]=null;}
+  for(let k=0;k<N;k++){if(cnt[k]<2||ndMax[k]>0.45){I[k]=F[k]=C[k]=NaN;continue;}I[k]=med(accI,k,cnt[k]);F[k]=med(accF,k,cnt[k]);C[k]=med(accC,k,cnt[k]);nv++;}
   log('píxeles con 2+ fechas: '+nv+' de '+N);
   // percentile ranks
   function ranks(A){const idx=[];for(let k=0;k<N;k++)if(!isNaN(A[k]))idx.push(k);idx.sort((a,b)=>A[a]-A[b]);const R=new Float32Array(N).fill(NaN);for(let i=0;i<idx.length;i++)R[idx[i]]=i/(idx.length-1);return R;}
