@@ -6,18 +6,25 @@
 <script>
 const ALT=window.ALT={};const log=m=>{document.getElementById('log').textContent+='\n'+m;ALT.status=m;};
 // grid 20 m in UTM 11N over the LiDAR box
-const X0=552400,Y1=3554600,RES=20,COLS=1321,ROWS=1395; // y goes down from Y1
-ALT.grid={X0,Y1,RES,COLS,ROWS};
-const BOX=[-116.4444,31.875,-116.1667,32.125];
+const Q=new URLSearchParams(location.search);
+const BOXP=[+(Q.get('w')||-116.4444),+(Q.get('s')||31.875),+(Q.get('e')||-116.1667),+(Q.get('n')||32.125)];
+const ZONE=+(Q.get('z')||(BOXP[0]>=-114?12:11));const Y0P=+(Q.get('y0')||2025),Y1P=+(Q.get('y1')||2025);
+(function(){const a=6378137,f=1/298.257223563,k0=0.9996,lon0=((ZONE-1)*6-180+3)*Math.PI/180,FE=500000;const n=f/(2-f);const A=a/(1+n)*(1+n*n/4+n*n*n*n/64);
+window.utmFwd=function(lon,lat){const phi=lat*Math.PI/180,lam=lon*Math.PI/180-lon0;const t=Math.sinh(Math.atanh(Math.sin(phi))-2*Math.sqrt(n)/(1+n)*Math.atanh(2*Math.sqrt(n)/(1+n)*Math.sin(phi)));const xi=Math.atan2(t,Math.cos(lam)),eta=Math.atanh(Math.sin(lam)/Math.sqrt(1+t*t));const a1=n/2-2*n*n/3+5*n*n*n/16,a2=13*n*n/48-3*n*n*n/5,a3=61*n*n*n/240;return [k0*A*(eta+a1*Math.cos(2*xi)*Math.sinh(2*eta)+a2*Math.cos(4*xi)*Math.sinh(4*eta)+a3*Math.cos(6*xi)*Math.sinh(6*eta))+FE,k0*A*(xi+a1*Math.sin(2*xi)*Math.cosh(2*eta)+a2*Math.sin(4*xi)*Math.cosh(4*eta)+a3*Math.sin(6*xi)*Math.cosh(6*eta))];};})();
+const cs=[utmFwd(BOXP[0],BOXP[1]),utmFwd(BOXP[2],BOXP[1]),utmFwd(BOXP[0],BOXP[3]),utmFwd(BOXP[2],BOXP[3])];
+const X0=Math.floor(Math.min(...cs.map(c=>c[0]))/20)*20,Y1=Math.ceil(Math.max(...cs.map(c=>c[1]))/20)*20,RES=20;
+const COLS=Math.ceil((Math.max(...cs.map(c=>c[0]))-X0)/20),ROWS=Math.ceil((Y1-Math.min(...cs.map(c=>c[1])))/20);
+ALT.grid={X0,Y1,RES,COLS,ROWS,ZONE,box:BOXP};
+const BOX=BOXP;
 async function stac(){
-  const r=await fetch('https://earth-search.aws.element84.com/v1/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:BOX,datetime:'2025-04-01T00:00:00Z/2025-11-30T23:59:59Z',query:{'eo:cloud_cover':{lt:6}},limit:100})});
+  const r=await fetch('https://earth-search.aws.element84.com/v1/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:BOX,datetime:Y0P+'-04-01T00:00:00Z/'+Y1P+'-11-30T23:59:59Z',query:{'eo:cloud_cover':{lt:6}},limit:100})});
   const j=await r.json();return j.features;}
 async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 20 m
   const t=await GeoTIFF.fromUrl(href);const im0=await t.getImage(0);const im=lvl?await t.getImage(lvl):im0;const [ox,oy]=im0.getOrigin();const r0=im0.getResolution();const rx=r0[0]*Math.pow(2,lvl),ry=r0[1]*Math.pow(2,lvl);
   const px0=Math.round((X0-ox)/rx),py0=Math.round((Y1-oy)/ry);
   const d=await im.readRasters({window:[px0,py0,px0+COLS,py0+ROWS],width:COLS,height:ROWS,resampleMethod:'nearest'});return d[0];}
 (async()=>{try{
-  const feats=await stac();log('escenas con <6% nubes: '+feats.length);
+  const feats=await stac();log('caja '+BOXP.join(',')+' zona '+ZONE+' grid '+COLS+'x'+ROWS+'; escenas con <6% nubes: '+feats.length);
   // keep items whose bbox contains the box
   const ok=feats.filter(f=>f.bbox[0]<=BOX[0]&&f.bbox[1]<=BOX[1]&&f.bbox[2]>=BOX[2]&&f.bbox[3]>=BOX[3]).sort((a,b)=>a.properties['eo:cloud_cover']-b.properties['eo:cloud_cover']);
   log('cubren toda la caja: '+ok.length+' '+ok.slice(0,12).map(f=>f.properties.datetime.slice(0,10)+'/'+f.properties['eo:cloud_cover'].toFixed(1)+'/'+(f.properties['grid:code']||f.properties['s2:mgrs_tile'])).join(' '));
