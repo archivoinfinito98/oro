@@ -41,26 +41,27 @@ async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 
   // percentile ranks
   function ranks(A){const idx=[];for(let k=0;k<N;k++)if(!isNaN(A[k]))idx.push(k);idx.sort((a,b)=>A[a]-A[b]);const R=new Float32Array(N).fill(NaN);for(let i=0;i<idx.length;i++)R[idx[i]]=i/(idx.length-1);return R;}
   const rI=ranks(I),rF=ranks(F),rC=ranks(C);
-  const S=new Float32Array(N),cls=new Uint8Array(N);let n1=0,n2=0;
-  for(let k=0;k<N;k++){if(isNaN(rI[k])){S[k]=NaN;cls[k]=3;continue;}const s=0.45*rC[k]+0.4*rI[k]+0.15*rF[k];S[k]=s;
-    if(s>=0.93&&rC[k]>=0.85&&rI[k]>=0.8){cls[k]=2;n2++;}else if(s>=0.885&&rC[k]>=0.75&&rI[k]>=0.7){cls[k]=1;n1++;}}
-  log('alta: '+n2+' media: '+n1);
-  // blobs (connected components, 8-neigh) of cls>=1
-  const lab=new Int32Array(N).fill(-1);const blobs=[];
-  for(let k=0;k<N;k++){if(cls[k]===0||cls[k]===3||lab[k]>=0)continue;const st=[k];lab[k]=blobs.length;let n=0,sx=0,sy=0,ss=0,mx=0,n2b=0;
-    while(st.length){const c=st.pop();n++;const x=c%COLS,y=(c-x)/COLS;sx+=x;sy+=y;ss+=S[c];if(S[c]>mx)mx=S[c];if(cls[c]===2)n2b++;
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;const m=ny*COLS+nx;if(lab[m]>=0||cls[m]===0||cls[m]===3)continue;lab[m]=blobs.length;st.push(m);}}
-    blobs.push({n,x:sx/n,y:sy/n,s:ss/n,mx,n2:n2b});}
-  const big=blobs.filter(b=>b.n>=4).sort((a,b)=>(b.n2*2+b.n)*b.s-(a.n2*2+a.n)*a.s);
-  log('manchas: '+blobs.length+' con 4+ píxeles: '+big.length);
-  ALT.blobs=big.slice(0,150).map(b=>({X:Math.round(X0+(b.x+0.5)*RES),Y:Math.round(Y1-(b.y+0.5)*RES),ha:+(b.n*0.04).toFixed(2),s:+b.s.toFixed(3),mx:+b.mx.toFixed(3),alta:b.n2}));
-  // RLE of cls (row-major): letters a=0,b=1,c=2,d=3 + run length
-  let out=[],run=0,cur=cls[0];for(let k=0;k<N;k++){if(cls[k]===cur){run++;}else{out.push('abcd'[cur]+run);cur=cls[k];run=1;}}out.push('abcd'[cur]+run);ALT.rle=out.join('');
-  ALT.stats={n1,n2,nv,N};
-  // preview
-  const cv=document.getElementById('cv');cv.width=COLS;cv.height=ROWS;const g=cv.getContext('2d');const im=g.createImageData(COLS,ROWS);
-  for(let k=0;k<N;k++){const p=k*4;const c=cls[k];if(c===3){im.data[p]=20;im.data[p+1]=20;im.data[p+2]=20;}else if(c===2){im.data[p]=255;im.data[p+1]=0;im.data[p+2]=180;}else if(c===1){im.data[p]=255;im.data[p+1]=200;im.data[p+2]=0;}else{const v=Math.round(60+120*(isNaN(S[k])?0:S[k]));im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;}im.data[p+3]=255;}
-  g.putImageData(im,0,0);
-  log('LISTO rle='+ALT.rle.length);ALT.done=true;
+  const S=new Float32Array(N);for(let k=0;k<N;k++)S[k]=isNaN(rI[k])?NaN:0.45*rC[k]+0.4*rI[k]+0.15*rF[k];
+  ALT.S=S;ALT.rI=rI;ALT.rC=rC;ALT.rF=rF;ALT.I=I;ALT.C=C;ALT.F=F;ALT.cnt=cnt;
+  const rS=ranks(S);ALT.rS=rS;
+  ALT.reclass=function(tA,tM,both){const cls=new Uint8Array(N);let n1=0,n2=0;
+    for(let k=0;k<N;k++){if(isNaN(S[k])){cls[k]=3;continue;}if(rS[k]>=tA&&rC[k]>=both&&rI[k]>=both){cls[k]=2;n2++;}else if(rS[k]>=tM&&rC[k]>=both-0.1&&rI[k]>=both-0.1){cls[k]=1;n1++;}}
+    const lab=new Int32Array(N).fill(-1);const blobs=[];
+    for(let k=0;k<N;k++){if(cls[k]===0||cls[k]===3||lab[k]>=0)continue;const st=[k];lab[k]=blobs.length;let n=0,sx=0,sy=0,ss=0,mx=0,n2b=0;
+      while(st.length){const c=st.pop();n++;const x=c%COLS,y=(c-x)/COLS;sx+=x;sy+=y;ss+=S[c];if(S[c]>mx)mx=S[c];if(cls[c]===2)n2b++;
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;const m=ny*COLS+nx;if(lab[m]>=0||cls[m]===0||cls[m]===3)continue;lab[m]=blobs.length;st.push(m);}}
+      blobs.push({n,x:sx/n,y:sy/n,s:ss/n,mx,n2:n2b});}
+    const big=blobs.filter(b=>b.n>=3).sort((a,b)=>(b.n2*2+b.n)*b.s-(a.n2*2+a.n)*a.s);
+    ALT.cls=cls;ALT.blobs=big.slice(0,200).map(b=>({X:Math.round(X0+(b.x+0.5)*RES),Y:Math.round(Y1-(b.y+0.5)*RES),px:b.n,s:+b.s.toFixed(3),alta:b.n2}));
+    // pixel list: x,y,cls packed as base36 triples
+    const px=[];for(let k=0;k<N;k++){if(cls[k]===1||cls[k]===2){const x=k%COLS,y=(k-x)/COLS;px.push(x.toString(36)+'.'+y.toString(36)+(cls[k]===2?'!':''));}}
+    ALT.px=px.join(',');
+    const cv=document.getElementById('cv');cv.width=COLS;cv.height=ROWS;const g=cv.getContext('2d');const im=g.createImageData(COLS,ROWS);
+    for(let k=0;k<N;k++){const p=k*4;const c=cls[k];if(c===3){im.data[p]=20;im.data[p+1]=20;im.data[p+2]=20;}else if(c===2){im.data[p]=255;im.data[p+1]=0;im.data[p+2]=180;}else if(c===1){im.data[p]=255;im.data[p+1]=200;im.data[p+2]=0;}else{const v=Math.round(40+140*(isNaN(S[k])?0:S[k]));im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;}im.data[p+3]=255;}
+    g.putImageData(im,0,0);
+    return {n1,n2,blobs:blobs.length,big:big.length,pxlen:ALT.px.length};};
+  ALT.at=function(X,Y){const x=Math.floor((X-X0)/RES),y=Math.floor((Y1-Y)/RES);if(x<0||y<0||x>=COLS||y>=ROWS)return null;const k=y*COLS+x;let best=-1;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const m=(y+dy)*COLS+x+dx;if(m>=0&&m<N&&!isNaN(rS[m])&&rS[m]>best)best=rS[m];}return {rS:rS[k],rI:rI[k],rC:rC[k],rF:rF[k],max7:best};};
+  const r0=ALT.reclass(0.985,0.95,0.7);log('clases: '+JSON.stringify(r0));
+  log('LISTO');ALT.done=true;
 }catch(e){log('ERROR '+e.message+' '+(e.stack||'').slice(0,300));ALT.err=String(e);}})();
 </script></body></html>
