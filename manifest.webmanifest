@@ -2,7 +2,7 @@
  "name": "Buscador de oro",
  "short_name": "Oro",
  "lang": "es",
- "description": "Mapa de probabilidad de oro de Baja California, Baja California Sur y el sur de California, con GPS y bitácora.",
+ "description": "Mapa de probabilidad de oro (2 regiones de México y 1 de Estados Unidos) con GPS, trabajos viejos, historia, lluvia y bitácora.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

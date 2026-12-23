@@ -1,10 +1,13 @@
-/* Buscador de oro v5.0: la app busca primero la versión nueva; sin internet usa la copia guardada.
+/* Buscador de oro v6.0: la app busca primero la versión nueva; sin internet usa la copia guardada.
    El cascarón y el núcleo de Baja California se guardan al instalar; el núcleo de las otras regiones
-   (r/<id>/data.js, distritos.js, mejores.js, arroyos60.js) se guarda al usarlo por primera vez (red primero).
-   Los distritos (r/<id>/d<n>/…) y explain.js no cambian entre versiones: copia guardada primero. */
-const APP = 'oro-app-v12';
+   (r/<id>/data.js, distritos.js, mejores.js, arroyos60.js, historia.js) se guarda al usarlo por primera vez (red primero).
+   Los distritos (r/<id>/d<n>/…: relieve, sombra, alteración, trabajos) y explain.js no cambian entre versiones: copia guardada primero.
+   Regiones en otro servidor: build.py mete aquí sus direcciones ("base" de regiones.js) en BASES; esas URLs se tratan
+   igual que r/<id>/ (los scripts llegan "opacos" y también se guardan; las imágenes se piden con CORS). */
+const APP = 'oro-app-v13';
 const DIST = 'oro-regiones-v1';
 const TILES = 'oro-tiles-v1';
+const BASES = [];
 const SHELL = ['./', 'index.html', 'regiones.js', 'r/bc/distritos.js', 'r/bc/mejores.js', 'r/bc/arroyos60.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -21,6 +24,13 @@ self.addEventListener('activate', e => {
 
 function withTimeout(p, ms) {
   return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+}
+function good(r) { return !!r && (r.ok || r.type === 'opaque'); }
+/* ruta "virtual" de una petición: /r/<id>/... para lo propio y para las regiones alojadas en otro servidor */
+function regionPath(u) {
+  if (u.origin === self.location.origin) return u.pathname;
+  for (const b of BASES) if (u.href.indexOf(b) === 0) return '/r/x/' + u.href.slice(b.length);
+  return null;
 }
 
 self.addEventListener('fetch', e => {
@@ -41,35 +51,36 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Distritos (r/<región>/d<id>/relieve.js, sombra.jpg, alteracion.*) y la explicación por celda: se guardan la
+  const path = regionPath(u);
+  if (path == null) return;   // Open-Meteo y demás: sin service worker (la app guarda la lluvia en localStorage)
+
+  // Distritos (r/<región>/d<id>/relieve.js, sombra.jpg, alteracion.*, trabajos.js) y la explicación por celda: se guardan la
   // primera vez que se usan y después se sirven de la copia guardada (no cambian entre versiones)
-  if (u.origin === self.location.origin && (/\/r\/[^/]+\/d\d+\//.test(u.pathname) || /\/r\/[^/]+\/explain\.js$/.test(u.pathname))) {
+  if (/\/r\/[^/]+\/d\d+\//.test(path) || /\/r\/[^/]+\/explain\.js$/.test(path)) {
     e.respondWith(
       caches.open(DIST).then(async c => {
         const hit = await c.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
+        try { const r = await fetch(req); if (good(r)) c.put(req, r.clone()); return r; }
         catch (err) { return new Response('', { status: 504 }); }
       })
     );
     return;
   }
 
-  // La app y el núcleo de cada región: primero internet (4 s), si no responde se usa la copia guardada
-  if (u.origin === self.location.origin) {
-    e.respondWith(
-      caches.open(APP).then(async c => {
-        try {
-          const r = await withTimeout(fetch(req, { cache: 'no-cache' }), 4000);
-          if (r && r.ok) { c.put(req, r.clone()); return r; }
-          throw new Error('bad');
-        } catch (err) {
-          const hit = await c.match(req, { ignoreSearch: true });
-          if (hit) return hit;
-          if (/\/r\//.test(u.pathname)) return new Response('', { status: 504 });
-          return (await c.match('index.html')) || new Response('Sin conexión', { status: 503 });
-        }
-      })
-    );
-  }
+  // La app y el núcleo de cada región (también historia.js): primero internet (4 s), si no responde se usa la copia guardada
+  e.respondWith(
+    caches.open(APP).then(async c => {
+      try {
+        const r = await withTimeout(fetch(req, { cache: 'no-cache' }), 4000);
+        if (good(r)) { c.put(req, r.clone()); return r; }
+        throw new Error('bad');
+      } catch (err) {
+        const hit = await c.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        if (/\/r\//.test(path)) return new Response('', { status: 504 });
+        return (await c.match('index.html')) || new Response('Sin conexión', { status: 503 });
+      }
+    })
+  );
 });

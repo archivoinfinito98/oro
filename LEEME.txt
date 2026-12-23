@@ -1,0 +1,85 @@
+BUSCADOR DE ORO - version 6.0 (23 dic 2026)
+Regiones de Mexico y Estados Unidos (Baja California, Baja California Sur, California sur y las que se vayan
+agregando). Novedades: trabajos viejos (LiDAR), historia (documentos antiguos), lluvia reciente (Open-Meteo),
+bitacora que aprende (ajuste personal) y regiones que pueden vivir en otro servidor.
+
+Sube TODO el contenido de esta carpeta a GitHub Pages (en la raiz del repositorio), incluida la
+carpeta r/ con sus subcarpetas (r/bc, r/bcs, r/ca_sur, ... y sus d1, d2, ...):
+  index.html, sw.js, manifest.webmanifest, regiones.js, icon-180.png, icon-192.png, icon-512.png, r/
+
+1. Entra a github.com y crea una cuenta (o inicia sesion).
+2. Boton "New repository". Nombre: oro. Tipo: Public. Crear.
+3. En la pagina del repositorio: "uploading an existing file". Arrastra los archivos y la carpeta r/
+   (o sube el zip descomprimido con GitHub Desktop). "Commit changes".
+4. Settings > Pages > Source: "Deploy from a branch" > Branch: main, carpeta / (root) > Save.
+5. Espera 1 o 2 minutos. Tu app queda en: https://TU-USUARIO.github.io/oro/
+6. En el telefono abre esa direccion.
+   Android (Chrome): menu de tres puntos > "Agregar a pantalla principal" o "Instalar app".
+   iPhone (Safari): boton Compartir > "Agregar a inicio".
+7. Abrela una vez con internet y permite la ubicacion. Baja California viene lista; las demas regiones
+   se descargan al elegirlas (boton de region en "Lugares" o en las capas) y se quedan guardadas.
+   Recorre en el mapa la zona a la que vas para que el mapa de calles quede guardado.
+
+Para actualizar la app: sube los archivos nuevos encima de los viejos y abre la app dos veces.
+La bitacora, el recorrido y la lluvia guardada se quedan solo en tu telefono. En Bitacora > "Enviar a Claude"
+puedes exportar la bitacora como JSON y pegarla en el chat para reentrenar el modelo.
+
+------------------------------------------------------------------------------------------------
+MOVER UNA REGION PESADA A OTRO SERVIDOR (Cloudflare R2 u otro repositorio de GitHub Pages)
+------------------------------------------------------------------------------------------------
+GitHub Pages aguanta ~1 GB por repositorio; con muchas regiones conviene repartir. Cada region (menos
+Baja California, que va dentro de index.html) puede vivir en cualquier direccion https.
+
+1. Elige la direccion donde vivira la carpeta de la region, por ejemplo
+     https://TU-USUARIO.github.io/oro-datos/r/ca_sur/        (segundo repositorio de GitHub Pages)
+     https://pub-XXXX.r2.dev/oro/r/ca_sur/                    (bucket publico de Cloudflare R2)
+2. Diselo a build.py de una de dos formas:
+     a) archivo src/bases.json:   {"ca_sur": "https://TU-USUARIO.github.io/oro-datos/r/ca_sur/"}
+     b) archivo base.txt con esa direccion dentro de la carpeta app_region/ de la region.
+   Vuelve a correr build.py: regiones.js lleva "base" y sw.js lleva la lista de servidores.
+3. Sube la carpeta app/r/ca_sur/ COMPLETA (data.js, distritos.js, mejores.js, arroyos60.js, explain.js,
+   historia.js y todas las d1, d2, ...) a esa direccion, de modo que exista
+     <base>data.js   y   <base>d7/relieve.js   etc.
+   En el repositorio principal ya no hace falta r/ca_sur/ (puedes borrarla alli).
+4. El servidor DEBE mandar la cabecera  Access-Control-Allow-Origin: *  (la app lee los pixeles de las
+   imagenes de alteracion y sombra). GitHub Pages la manda sola. En Cloudflare R2: bucket > Settings >
+   CORS policy > AllowedOrigins ["*"], AllowedMethods ["GET"].
+5. Sube el resto (index.html, sw.js, regiones.js, ...) al repositorio principal y abre la app dos veces.
+   La region se seguira guardando en el telefono para usarla sin internet.
+Para regresar la region al repositorio principal: quita la entrada de bases.json (o base.txt), corre
+build.py y sube r/<id>/ de nuevo.
+
+------------------------------------------------------------------------------------------------
+AGREGAR UNA REGION NUEVA (otro estado de Mexico o de EUA)
+------------------------------------------------------------------------------------------------
+Crea /home/claude/mexico/<estado>/app_region/ o /home/claude/usa/<id>/app_region/ con:
+  region.json  {"id":"son","nombre":"Sonora","corto":"Sonora","pais":"MX","orden":10,"clima":"desierto",
+                "fuentes":"SGM ...","avisos_legales":[],"auc_bloques":0.9,"minas_por_nivel":[..6..],"area_por_nivel":[..6..]}
+  data_son.js (window.ORO), distritos.js (window.DISTRITOS), mejores.js, explain.js, arroyos60.js,
+  historia.js (opcional), d<n>/relieve.js + sombra.jpg, d<n>/alteracion.js + alteracion.png,
+  d<n>/trabajos.js (opcional). Corre build.py: la region aparece sola en la lista, agrupada por pais.
+Formatos exactos: CAMBIOS-rediseno.md, seccion v6.0.
+
+------------------------------------------------------------------------------------------------
+CREDITOS Y USO (importante)
+------------------------------------------------------------------------------------------------
+Los datos geologico-mineros de Mexico son del Servicio Geologico Mexicano (SGM), GeoInfoMex. GeoInfoMex
+exige reconocer la autoria del SGM y PROHIBE reproducir sus datos con fines de lucro sin permiso escrito.
+Por eso la app muestra en las regiones de Mexico, en la linea de atribucion del mapa y en Mas > "Fuentes y
+creditos", el texto: "Datos geologico-mineros: (c) Servicio Geologico Mexicano (SGM), GeoInfoMex. Uso
+personal, sin fines de lucro." Esta app es personal: no la vendas, no le pongas anuncios ni cobres por ella.
+Tambien se citan INEGI, Secretaria de Economia / SEMARNAT, USGS, BLM / PAD-US, Copernicus / Sentinel-2,
+Open-Meteo, Mapzen / AWS Terrain Tiles y OpenStreetMap, cada uno con su licencia (ver Mas > Fuentes y creditos).
+
+------------------------------------------------------------------------------------------------
+SEGURIDAD, REGLAS LEGALES Y ARCHIVOS OPCIONALES (v6)
+------------------------------------------------------------------------------------------------
+- seguridad.js (avisos oficiales por estado, Departamento de Estado de EUA y prensa local) y zonas_mun.js (municipios
+  con explosivos / minas terrestres y Aldama por uranio, con margen de 5 km) se generan con build.py y van en la raiz.
+  Donde hay explosivos la app no sugiere lugares, no da "Como llegar" ni recomienda detector. Vuelve a correr build.py
+  antes de cada salida para traer los avisos nuevos.
+- legal.js: reglas por estado (resumen de 3 lineas en cada ficha, detalle por tema con fuente y confianza). No es
+  asesoria legal. "Sin concesion registrada" NO es permiso: en Mexico extraer oro sin concesion esta penado en cualquier
+  terreno y en arroyos federales hay prohibicion aparte (art. 20).
+- Opcionales: foto_roca.js (Foto de la roca) y r/<region>/fuente.js (De donde viene el oro). Si no existen, no aparecen.
+- Mas > "Que IA usa este mapa" dice que tecnica esta activa, en prueba o pendiente en cada region.
