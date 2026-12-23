@@ -13,7 +13,7 @@ async function stac(){
   const r=await fetch('https://earth-search.aws.element84.com/v1/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:BOX,datetime:'2025-04-01T00:00:00Z/2025-11-30T23:59:59Z',query:{'eo:cloud_cover':{lt:6}},limit:100})});
   const j=await r.json();return j.features;}
 async function readBand(href,lvl){ // lvl 0 for 20 m bands, 1 for 10 m bands -> 20 m
-  const t=await GeoTIFF.fromUrl(href);const im=await t.getImage(lvl);const [ox,oy]=im.getOrigin();const [rx,ry]=im.getResolution();
+  const t=await GeoTIFF.fromUrl(href);const im0=await t.getImage(0);const im=lvl?await t.getImage(lvl):im0;const [ox,oy]=im0.getOrigin();const r0=im0.getResolution();const rx=r0[0]*Math.pow(2,lvl),ry=r0[1]*Math.pow(2,lvl);
   const px0=Math.round((X0-ox)/rx),py0=Math.round((Y1-oy)/ry);
   const d=await im.readRasters({window:[px0,py0,px0+COLS,py0+ROWS],width:COLS,height:ROWS,resampleMethod:'nearest'});return d[0];}
 (async()=>{try{
