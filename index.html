@@ -292,6 +292,7 @@ textarea{width:100%;min-height:72px;border-radius:12px;border:1px solid var(--li
 <div id="fabs">
   <button id="bLoc" aria-label="Mi ubicación"><svg class="i"><use href="#i-loc"/></svg></button>
   <button id="bLay" aria-label="Capas del mapa"><svg class="i"><use href="#i-layers"/></svg></button>
+  <button id="bCam" aria-label="Herramientas de campo"><svg class="i"><use href="#i-compass"/></svg></button>
   <button id="b3d" aria-label="Vista 3D">3D</button>
   <div class="zoom"><button id="bZi" aria-label="Acercar"><svg class="i"><use href="#i-plus"/></svg></button><button id="bZo" aria-label="Alejar"><svg class="i"><use href="#i-minus"/></svg></button></div>
 </div>
@@ -335,7 +336,7 @@ P: [["Tijuana", 32.5149, -117.0382], ["Tecate", 32.5722, -116.6267], ["Mexicali"
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id);};
-var RAD=Math.PI/180,VER='6.3.2';
+var RAD=Math.PI/180,VER='6.4';
 function ic(n,cls){return'<svg class="i'+(cls?' '+cls:'')+'" aria-hidden="true"><use href="#i-'+n+'"/></svg>';}
 
 /* ---------- regiones ----------
@@ -437,6 +438,26 @@ function cbtInit(){var M=window.CoberturaTotal;if(!M||CBT)return;CBT=M;
     modo:function(){redraw();}});}
 if(EXTRAS.cobertura)setTimeout(function(){var c=document.createElement('link');c.rel='stylesheet';c.href='cobertura_total.css';document.head.appendChild(c);loadScript('cobertura_total.js',cbtInit);},0);
 if(EXTRAS.foto){var fcss=document.createElement('link');fcss.rel='stylesheet';fcss.href='foto_roca.css';document.head.appendChild(fcss);loadScript('foto_roca.js',function(){fotoInit();});}
+/* herramientas de campo (campo.js v1.0, v6.4): vistas rápidas, carriles, carro, "Sigue el oro", registro completo, GPX */
+var CAM=null;
+function setCapas(on){LAYERS.forEach(function(l){var k=l[0],v=!on||on.indexOf(k)>=0;if(st[k]===v||(k==='rain'&&on))return;   /* la lluvia mueve el orden de los lugares: las vistas no la apagan */
+    st[k]=v;setCfg(k,v);if(k==='rain'){RAIN.off=!v;if(v){RAIN.key=null;rainCheck(true);}else{RAIN.level=null;rainChip();}}});
+  st.histNew=false;updAttr();loadBar(REG.id);loadVet(REG.id);buildBest();redraw();}
+function campoInit(){var M=window.Campo;if(!M||CAM)return;CAM=M;
+  M.init({pos:function(){return st.pos;},sel:function(){return st.sel;},centro:function(){return{lat:st.lat,lon:st.lon};},z:function(){return st.z;},sx:sx,sy:sy,brujula:function(){return st.compass;},toast:toast,redraw:redraw,
+    goTo:function(a,o,z){if(st.tab)setTab('');st.follow=false;updLoc();goTo(a,o,Math.max(z||15,z?0:st.z));},capas:setCapas,modal:modal,cerrar:closeModal,cerrarFicha:unselect,arroyos:function(){return STR.length?STR:STATE_STR;},log:function(){return LOG;},trk:function(){return TRK;},tipo:function(k){return tp(k)[1];},mx:function(){return REG.pais!=='US';},
+    wake:function(){return cfg('wake',false);},setWake:function(){var on=!cfg('wake',false);setCfg('wake',on);setWake(on);},
+    guardar:function(at,r){var i=cellAt(at.lat,at.lon),id=Date.now(),o={id:id,t:new Date().toISOString(),lat:+at.lat.toFixed(6),lon:+at.lon.toFixed(6),acc:at.acc==null?null:at.acc,lv:i<0?'':LEV[i],r:REG.id};for(var k in r)o[k]=r[k];LOG.push(o);store('oro.log',LOG);rebuildAll();return id;}});
+  $('bCam').onclick=function(){showLay(false);M.panel();};if(cfg('vista1',0)!==1){setCfg('vista1',1);M.vista('buscar');}redraw();}
+setTimeout(function(){var c=document.createElement('link');c.rel='stylesheet';c.href='campo.css';document.head.appendChild(c);loadScript('campo.js',campoInit);},0);
+/* respuesta corta a "¿Puedo buscar aquí?" con los mismos datos de la ficha */
+function permiso(mk,US,pub,bad,lm){var c,t;if(bad){c='no';t='No. Es zona de peligro o con desechos tóxicos.';}
+  else if(mk===2){c='no';t='No. Es un área cerrada o protegida.';}
+  else if(mk===1){c='no';t=US?'No sin permiso del dueño del claim.':'No sin permiso del titular de la concesión.';}
+  else if(US&&pub){c=lm.near?'ojo':'si';t='En tierra BLM normalmente sí, por afición y con herramientas de mano. En bosque nacional pregunta antes.'+(lm.near?' Hay un claim muy cerca: busca los postes.':'');}
+  else if(US){c='ojo';t='Solo con permiso del dueño del terreno.';}
+  else{c='ojo';t='Recorrer y mirar: con permiso del dueño o ejido. Sacar oro: no, sin concesión.';}
+  return'<div class="perm '+c+'">'+ic(c==='si'?'check':'warn')+'<span><b>¿Puedo buscar aquí?</b>'+t+'</span></div>';}
 var RG={};                 /* id -> datos preparados de la región (rejilla decodificada, zonas, capas) */
 var REG=null;              /* región activa */
 var D,LON0,LAT0,DD,NX,NY,N,LEV,MSK,PUBL,MIN,SMP,PLC,ZON,DIST,DBY,MEJ,STATE_STR,heat,concL,anpL,pubL,EDGES,PICK,MKT;
@@ -1036,7 +1057,7 @@ function fitHTML(){var h='<h3>'+ic('brain')+' Ajuste personal</h3>';
 /* exportar / importar la bitácora como JSON (para reentrenar el modelo del servidor con Claude) */
 function exportJSON(){return JSON.stringify({app:'Buscador de oro',version:VER,exportado:new Date().toISOString(),region:REG.id,registros:LOG,recorrido_puntos:TRK.length,ajuste:FIT.model},null,1);}
 function importJSON(txt){var j;try{j=JSON.parse(txt);}catch(e){return-1;}var list=Array.isArray(j)?j:(j&&j.registros)||[];var have={};LOG.forEach(function(r){have[r.id]=1;});var n=0;
-  list.forEach(function(r){if(!r||!r.k||!(typeof r.lat==='number'&&typeof r.lon==='number'||r.lat===null&&r.lon===null))return;var id=r.id||Date.now()+n;if(have[id])return;have[id]=1;LOG.push({id:id,t:r.t||new Date().toISOString(),lat:r.lat,lon:r.lon,acc:r.acc==null?null:r.acc,k:r.k,n:r.n||'',lv:r.lv==null?'':r.lv,r:r.r||null});n++;});
+  list.forEach(function(r){if(!r||!r.k||!(typeof r.lat==='number'&&typeof r.lon==='number'||r.lat===null&&r.lon===null))return;var id=r.id||Date.now()+n;if(have[id])return;have[id]=1;LOG.push({id:id,t:r.t||new Date().toISOString(),lat:r.lat,lon:r.lon,acc:r.acc==null?null:r.acc,k:r.k,n:r.n||'',lv:r.lv==null?'':r.lv,r:r.r||null});var u=LOG[LOG.length-1];['c','g','cm'].forEach(function(q){if(typeof r[q]==='number'&&isFinite(r[q]))u[q]=r[q];});if(r.f==='filosa'||r.f==='gastada')u.f=r.f;n++;});
   if(n){LOG.sort(function(a,b){return String(a.t).localeCompare(String(b.t));});store('oro.log',LOG);rebuildAll();}return n;}
 function shareJSON(){var txt=exportJSON(),f;try{f=new File([txt],'bitacora-oro.json',{type:'application/json'});}catch(e){f=null;}
   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Bitácora de oro (JSON)'}).catch(function(){});return;}
@@ -1194,6 +1215,7 @@ function draw(){
     if(st.z>=12.5)label(pk.n,px,py-38,'#1a1a17',11,'center');}}
   if(st.trk&&TRK.length>1){ctx.beginPath();for(i=0;i<TRK.length;i++){px=sx(TRK[i][1]);py=sy(TRK[i][0]);if(i&&dist(TRK[i-1][0],TRK[i-1][1],TRK[i][0],TRK[i][1])<0.3)ctx.lineTo(px,py);else ctx.moveTo(px,py);}
     ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(26,115,232,.7)';ctx.stroke();}
+  if(CAM)CAM.draw(ctx,W,H);
   for(i=0;i<LOG.length;i++){var r=LOG[i],t=tp(r.k);if(r.lat==null)continue;px=sx(r.lon);py=sy(r.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
     ctx.beginPath();ctx.rect(px-6,py-6,12,12);ctx.fillStyle=t[2];ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();}
   drawBars(W,H);
@@ -1313,7 +1335,7 @@ function select(lat,lon,z,pk,tr,cu,al,ex){st.sel={lat:lat,lon:lon};if(!cu)st.sel
   if(hs&&hs.land.k)h+='<span class="chip '+(hs.land.k==='cerrado'?'bad':hs.land.k==='publica'?'ok':'warn')+'">'+esc(hs.tierra.replace(/ · .*$/,''))+'</span>';
   if(hs&&hs.cat)h+='<span class="chip">Solo en catálogo</span>';
   if(tr&&tr.rank&&Math.abs(tr.adj||0)>=0.05)h+='<span class="badge">'+ic('brain')+(tr.adj>0?'+':'−')+Math.abs(tr.adj).toFixed(1)+' ajustado</span>';
-  h+='</div>'+blockNote(lat,lon)+'<div class="sum">';
+  h+='</div>'+(i>=0?permiso(mk,US,pub,!!(zc||bz),lm):'')+blockNote(lat,lon)+'<div class="sum">';
   if(ba)h+='<p><b>Oro medido:</b> '+barLey(ba)+'. Es el mejor tramo de este punto, medido en laboratorio.</p>';
   else h+='<p><b>Oro esperado:</b> '+(pk?esc(pk.oro):tb?'Sin comprobar. Puede quedar oro en las grietas y en los terreros (lo que tiraron), pero muchas catas se abandonaron porque no hallaron nada.':CBT&&CBT.clase(lat,lon)===2&&/^Poco probable/.test(gt.t)?'Sin dato. No hay muestras que sirvan para ver oro a menos de 3 km.':gt.t)+'</p>';
   h+='<p><b>Cómo buscar:</b> '+(bz?'<b>No uses detector ni busques aquí</b>: '+esc(bz.aviso):zc?'<b>Aquí no uses detector ni remuevas terreros, arena o polvo</b> '+zkPor(zc)+'. Úsalo solo como referencia y busca en otro distrito.':ba?barUso(ba):pk?esc(pk.her):tb?'Detector sobre el terrero y alrededor de la boca; batea en el arroyo justo abajo. No entres a pozos ni túneles: se derrumban y tienen gas. No muevas ni te lleves herramientas u objetos antiguos: pueden estar protegidos por ley.':gt.h)+(tr&&!bz&&!zc?'. El oro queda en las grietas del fondo y detrás de las piedras grandes.':'')+'</p>';
@@ -1348,7 +1370,7 @@ function select(lat,lon,z,pk,tr,cu,al,ex){st.sel={lat:lat,lon:lon};if(!cu)st.sel
   if(CBT&&CBT.activo())h+=CBT.ficha(lat,lon);
   /* 4. acciones */
   var noGo=(hs&&hs.land.k==='cerrado')||!!bz||(ba&&mk===2);   /* zona cerrada o municipio sin detector: sin botón de ir */
-  h+='<div class="btns">'+(noGo?'<span class="btn" style="opacity:.55">'+ic('warn')+(bz?'Peligro: no ir':'Zona cerrada: no ir')+'</span>':'<a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">'+ic('nav')+'Cómo llegar</a>')+'<button class="btn" id="pR">'+ic('edit')+'Registrar aquí</button></div>';
+  h+='<div class="btns">'+(noGo?'<span class="btn" style="opacity:.55">'+ic('warn')+(bz?'Peligro: no ir':'Zona cerrada: no ir')+'</span>':'<a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">'+ic('nav')+'Cómo llegar</a>')+'<button class="btn" id="pR">'+ic('edit')+'Registrar aquí</button></div>'+(CAM&&!noGo?'<div class="btns" style="margin-top:8px"><button class="btn" id="pGu">'+ic('compass')+'Guiarme a pie</button><button class="btn" id="pHe">'+ic('compass')+'Carriles y batea aquí</button></div>':'');
   h+='<div class="btns" style="margin-top:8px"><button class="btn" id="p3d">'+ic('3d')+'Ver en 3D</button><a class="btn" target="_blank" rel="noopener" href="'+gmSat(lat,lon)+'">'+ic('sat')+'Satélite</a>'+fotoBtn(lat,lon,'ficha')+'</div>';
   var fn=FUE.length?nearest(FUE,lat,lon):{o:null};if(fn.o&&fn.d<3)h+=note('info','gold','<b>De dónde viene el oro:</b> '+esc(fn.o.txt)+(fn.o.km2?' (cuenca de '+fn.o.km2+' km²)':'')+'.');
 
@@ -1378,7 +1400,7 @@ function select(lat,lon,z,pk,tr,cu,al,ex){st.sel={lat:lat,lon:lon};if(!cu)st.sel
   if(CBT)CBT.cerrar();
   var pop=$('pop'),same=!pop.hidden&&pop.dataset.at===lat.toFixed(5)+','+lon.toFixed(5),wasOpen=same?Array.prototype.map.call(pop.querySelectorAll('details.det'),function(d){return d.open;}):null,sc0=same?pop.scrollTop:0;
   pop.innerHTML=h;pop.hidden=false;pop.dataset.at=lat.toFixed(5)+','+lon.toFixed(5);if(wasOpen)Array.prototype.forEach.call(pop.querySelectorAll('details.det'),function(d,i){if(wasOpen[i])d.open=true;});pop.scrollTop=sc0;$('bAdd').hidden=true;$('fabs').hidden=true;showLay(false);
-  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};$('p3d').onclick=open3D;if($('pVet'))$('pVet').onclick=function(){var a=+this.dataset.a,o=+this.dataset.o;st.follow=false;updLoc();goTo(a,o,Math.max(15,st.z));select(a,o);};bindFoto(pop);if($('pReg'))$('pReg').onclick=function(){var o=oreg;unselect();setRegion(o.id,{keepView:true,explicit:true},function(ok){if(ok)select(lat,lon);});};redraw();}
+  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};$('p3d').onclick=open3D;if($('pGu'))$('pGu').onclick=function(){var q=st.sel,n=ttl.replace(/<[^>]*>/g,'');unselect();CAM.guiar(q.lat,q.lon,n);};if($('pHe'))$('pHe').onclick=function(){CAM.panel();};if($('pVet'))$('pVet').onclick=function(){var a=+this.dataset.a,o=+this.dataset.o;st.follow=false;updLoc();goTo(a,o,Math.max(15,st.z));select(a,o);};bindFoto(pop);if($('pReg'))$('pReg').onclick=function(){var o=oreg;unselect();setRegion(o.id,{keepView:true,explicit:true},function(ok){if(ok)select(lat,lon);});};redraw();}
 function unselect(){st.sel=null;st.selCue=-1;$('pop').hidden=true;$('bAdd').hidden=false;$('fabs').hidden=false;redraw();}
 
 /* ---------- vista 3D ---------- */
@@ -1421,7 +1443,7 @@ function onPos(p){var c=p.coords,first=!st.pos;
   setCfg('gpsOk',1);
   if(first&&cfg('follow1',true)){st.follow=true;st.lat=st.pos.lat;st.lon=st.pos.lon;if(st.z<13)st.z=13.5;updLoc();}
   else if(st.follow){st.lat=st.pos.lat;st.lon=st.pos.lon;}
-  trackAdd();if(CBT)CBT.pos(st.pos.lat,st.pos.lon,st.pos.acc,p.timestamp);updTop();redraw();}
+  trackAdd();if(CAM)CAM.pos(st.pos.lat,st.pos.lon,st.pos.acc);if(CBT)CBT.pos(st.pos.lat,st.pos.lon,st.pos.acc,p.timestamp);updTop();redraw();}
 function updLoc(){$('bLoc').className=st.follow?'on':'';}
 function findTarget(lat,lon,min){var bd=1e9,bi=-1,k=Math.cos(lat*RAD),cx=Math.floor((lon-LON0)/DD),cy=Math.floor((lat-LAT0)/DD),x0=Math.max(0,cx-200),x1=Math.min(NX-1,cx+200),y0=Math.max(0,cy-200),y1=Math.min(NY-1,cy+200);
   for(var iy=y0;iy<=y1;iy++)for(var ix=x0;ix<=x1;ix++){var i=iy*NX+ix;if(LEV[i]<min||MSK[i])continue;var dy=cLat(i)-lat,dx=(cLon(i)-lon)*k,d=dx*dx+dy*dy;if(d<bd){if(ZMUN.length&&noBusca(cLat(i),cLon(i)))continue;bd=d;bi=i;}}return bi;}
@@ -1465,11 +1487,11 @@ function updTop(){var P=st.pos;if(!P)return;
 var alT=0;function alertBar(t,c){var a=$('alert');a.innerHTML=ic('warn')+'<span>'+esc(t)+'</span>';a.className=c;a.hidden=false;a.style.top=($('top').getBoundingClientRect().bottom+8)+'px';try{if(navigator.vibrate)navigator.vibrate(c==='bad'?[300,120,300,120,300]:[200,100,200]);}catch(e){}
   clearTimeout(alT);alT=setTimeout(function(){a.hidden=true;},c==='bad'?15000:8000);}
 $('alert').onclick=function(){this.hidden=true;};
-function trackAdd(){if(!st.trk||!st.pos||st.pos.acc>40)return;var l=TRK[TRK.length-1];if(l&&dist(l[0],l[1],st.pos.lat,st.pos.lon)<0.012)return;
-  TRK.push([+st.pos.lat.toFixed(5),+st.pos.lon.toFixed(5)]);if(TRK.length>5000)TRK.splice(0,TRK.length-5000);if(TRK.length%5===0)store('oro.trk',TRK);}
+function trackAdd(){if(!st.trk||!st.pos||st.pos.acc>40)return;var l=TRK[TRK.length-1];if(l&&dist(l[0],l[1],st.pos.lat,st.pos.lon)<(CAM&&CAM.fino()?0.004:0.012))return;
+  TRK.push([+st.pos.lat.toFixed(5),+st.pos.lon.toFixed(5)]);if(TRK.length>12000)TRK.splice(0,TRK.length-12000);if(TRK.length%5===0)store('oro.trk',TRK);}
 function startCompass(){
   function on(e){var h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=360-e.alpha;
-    if(h!=null&&!isNaN(h)){var ch=st.compass==null||Math.abs(h-st.compass)>3;if(ch){st.compass=h;if(st.pos)updTop();redraw();}}}
+    if(h!=null&&!isNaN(h)){var ch=st.compass==null||Math.abs(h-st.compass)>3;if(ch){st.compass=h;if(st.pos)updTop();if(CAM)CAM.brujula();redraw();}}}
   function go(){window.addEventListener('deviceorientationabsolute',on,true);window.addEventListener('deviceorientation',on,true);toast('Brújula activada. Mueve el teléfono en forma de 8 para calibrar.');setCfg('compass',1);}
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
       DeviceOrientationEvent.requestPermission().then(function(r){if(r==='granted')go();else toast('Sin permiso para la brújula');}).catch(function(){toast('No se pudo activar la brújula');});}
@@ -1499,12 +1521,12 @@ function layHTML(){var h='<button class="regb wide" data-reg="1"><span>Región: 
     h+='<button class="tg'+(st[l[0]]?' on':'')+'" data-l="'+l[0]+'"><span>'+l[1]+(l[2]?'<small>'+l[2]+'</small>':'')+'</span><i></i></button>';
     if(l[0]==='hist'&&st.hist)h+='<button class="tg sub'+(st.histNew?' on':'')+'" data-l="histNew"><span>Solo sitios nuevos<small>Los que no están en las bases de minas</small></span><i></i></button>';
     if(l[0]==='heat'&&pubL)h+='<button class="tg'+(st.pub?' on':'')+'" data-l="pub"><span>Tierra pública (BLM / USFS)<small>Verde: suele permitir batea y detector; confirma las reglas locales</small></span><i></i></button>';});return h;}
-function bindLay(root,after){Array.prototype.forEach.call(root.querySelectorAll('[data-l]'),function(b){b.onclick=function(){var k=b.dataset.l;st[k]=!st[k];setCfg(k,st[k]);if(k==='base')updAttr();if(k==='bar')loadBar(REG.id);if(k==='vet')loadVet(REG.id);b.classList.toggle('on',st[k]);
+function bindLay(root,after){Array.prototype.forEach.call(root.querySelectorAll('[data-l]'),function(b){b.onclick=function(){var k=b.dataset.l;st[k]=!st[k];setCfg(k,st[k]);if(CAM)CAM.capaTocada();if(k==='base')updAttr();if(k==='bar')loadBar(REG.id);if(k==='vet')loadVet(REG.id);b.classList.toggle('on',st[k]);
     if(k==='rain'){RAIN.off=!st.rain;if(st.rain){RAIN.key=null;rainCheck(true);}else{RAIN.level=null;rainChip();buildBest();}}
     if(k==='hist'){if(!$('lay').hidden)showLay(true);else if(st.tab==='M')renderM();}
     redraw();if(after)after();};});
   Array.prototype.forEach.call(root.querySelectorAll('[data-reg]'),function(b){b.onclick=function(){showLay(false);regionDlg();};});}
-function showLay(on){var e=$('lay');if(on){e.innerHTML='<h2>Capas del mapa</h2>'+layHTML()+'<div class="btns"><button class="btn sm" id="layLg">Ver leyenda</button></div>';bindLay(e);$('layLg').onclick=function(){showLay(false);setTab('M');setTimeout(function(){var g=$('mLeg');if(g){g.open=true;g.scrollIntoView({block:'start'});}},50);};}
+function showLay(on){var e=$('lay');if(on){e.innerHTML='<h2>Capas del mapa</h2>'+(CAM?CAM.vistaHTML()+'<details class="det"'+(st.layAb?' open':'')+' id="layMas"><summary>Escoger capa por capa</summary>'+layHTML()+'</details>':layHTML())+'<div class="btns"><button class="btn sm" id="layLg">Ver leyenda</button></div>';bindLay(e);if(CAM){CAM.bindVista(e,function(){showLay(true);});$('layMas').ontoggle=function(){st.layAb=this.open;};}$('layLg').onclick=function(){showLay(false);setTab('M');setTimeout(function(){var g=$('mLeg');if(g){g.open=true;g.scrollIntoView({block:'start'});}},50);};}
   e.hidden=!on;$('bLay').classList.toggle('on',on);}
 
 var PRESETS={best:{t:'Mejores lugares',zs:'score',zf:{}},dist:{t:'Distritos',zs:'score',zf:{}},near:{t:'Cerca de mí',zs:'near',zf:{}},picks:{t:'Puntos de Claude',zs:'score',zf:{}},rec:{t:'Zonas recomendadas',zs:'pep',zf:{veta:1,ppb:1}},traps:{t:'Trampas',zs:'score',zf:{}},trab:{t:'Trabajos viejos',zs:'score',zf:{}},pla:{t:'Placer libre de claim',zs:'score',zf:{}},hist:{t:'Historia',zs:'score',zf:{}},pep:{t:'Pepitas',zs:'pep',zf:{}},nueva:{t:'Zonas nuevas',zs:'score',zf:{nueva:1}},all:{t:'Todas las zonas',zs:'score',zf:{}}};
@@ -1667,7 +1689,7 @@ function adjDlg(){var F=st.zf,h='<h2>Ajustar la lista</h2><h3>Ordenar por</h3><d
   $('aOk').onclick=function(){closeModal();renderZ();};}
 
 function csv(){function q(s){return'"'+String(s==null?'':s).replace(/"/g,'""')+'"';}
-  return'fecha,lat,lon,precision_m,tipo,nivel_mapa,nota\n'+LOG.map(function(r){return[r.t,r.lat==null?'':r.lat.toFixed(6),r.lat==null?'':r.lon.toFixed(6),r.acc==null?'':Math.round(r.acc),q(tp(r.k)[1]),r.lv,q(r.n)].join(',');}).join('\n');}
+  return'fecha,lat,lon,precision_m,tipo,nivel_mapa,nota,chispas,gramos,profundidad_cm,grano\n'+LOG.map(function(r){return[r.t,r.lat==null?'':r.lat.toFixed(6),r.lat==null?'':r.lon.toFixed(6),r.acc==null?'':Math.round(r.acc),q(tp(r.k)[1]),r.lv,q(r.n),r.c==null?'':r.c,r.g==null?'':r.g,r.cm==null?'':r.cm,r.f||''].join(',');}).join('\n');}
 function shareCsv(){var txt=csv(),f;try{f=new File([txt],'bitacora-oro.csv',{type:'text/csv'});}catch(e){f=null;}
   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Bitácora de oro'}).catch(function(){});return;}
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download='bitacora-oro.csv';document.body.appendChild(a);a.click();a.remove();}
@@ -1681,16 +1703,16 @@ function renderL(){var h='<div class="sh"><h2>Bitácora</h2><span class="cnt">'+
   if(fotoMod())h+='<h3>'+ic('sat')+' Foto de la roca</h3><p class="lead">Mide color y brillo y te guía con pruebas a mano. No identifica minerales.</p><div class="btns">'+(st.pos?fotoBtn(st.pos.lat,st.pos.lon,'bitacora'):'<span class="co">Activa tu ubicación, o toca el punto en el mapa y usa "Foto de la roca" en su ficha.</span>')+'<button class="btn" id="lFo" onclick="FotoRoca.exportarArchivo(true)">'+ic('down')+'Exportar fotos</button></div>';
   h+='<h3>'+ic('share')+' Enviar a Claude</h3><p class="lead">Exporta la bitácora como archivo JSON (registros + tu ajuste personal) y adjúntalo o pégalo en el chat con Claude: con eso se reentrena el modelo del servidor y el mapa mejora para todos. Importar junta los registros de otro teléfono sin repetir.</p><div class="btns"><button class="btn pri" id="lJ">'+ic('down')+'Exportar JSON</button><button class="btn" id="lI">'+ic('up')+'Importar JSON</button></div><input type="file" id="lF" accept=".json,application/json" hidden>';
   if(LOG.length){h+='<div style="height:8px"></div>';
-    LOG.slice().reverse().forEach(function(r){var t=tp(r.k),d=new Date(r.t);h+='<div class="li"><span class="dot" style="background:'+t[2]+'"></span><b data-g="'+r.id+'">'+t[1]+'</b><button data-d="'+r.id+'" aria-label="Borrar">'+ic('trash')+'</button><span class="s" data-g="'+r.id+'">'+d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})+' · nivel '+(r.lv===''?'–':r.lv)+' · '+(r.lat==null?'sin ubicación':r.lat.toFixed(5)+', '+r.lon.toFixed(5))+(r.n?'<br>'+esc(r.n):'')+(fotoMod()?'<span data-fr="'+r.id+'"></span>':'')+'</span></div>';});}
+    LOG.slice().reverse().forEach(function(r){var t=tp(r.k),d=new Date(r.t);h+='<div class="li"><span class="dot" style="background:'+t[2]+'"></span><b data-g="'+r.id+'">'+t[1]+'</b><button data-d="'+r.id+'" aria-label="Borrar">'+ic('trash')+'</button><span class="s" data-g="'+r.id+'">'+d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})+' · nivel '+(r.lv===''?'–':r.lv)+' · '+(r.lat==null?'sin ubicación':r.lat.toFixed(5)+', '+r.lon.toFixed(5))+(CAM&&CAM.resumen(r)?'<br><b>'+esc(CAM.resumen(r))+'</b>':'')+(r.n?'<br>'+esc(r.n):'')+(r.ft?'<span data-cpf="'+r.id+'"></span>':'')+(fotoMod()?'<span data-fr="'+r.id+'"></span>':'')+'</span></div>';});}
   var e=$('shL');e.innerHTML=h;
   if(LOG.length){$('lS').onclick=shareCsv;$('lC').onclick=copyCsv;}else $('lAdd').onclick=function(){setTab('');$('bAdd').onclick();};
-  bindFoto(e);if(fotoMod()&&typeof fotoMod().miniaturas==='function'){try{fotoMod().miniaturas(e);}catch(x){}}$('lFit').onclick=function(){FIT.on=!FIT.on;setCfg('fit',FIT.on);rebuildAll();toast(FIT.on?'Ajuste personal encendido':'Ajuste personal apagado');};
+  if(CAM)CAM.miniaturas(e);bindFoto(e);if(fotoMod()&&typeof fotoMod().miniaturas==='function'){try{fotoMod().miniaturas(e);}catch(x){}}$('lFit').onclick=function(){FIT.on=!FIT.on;setCfg('fit',FIT.on);rebuildAll();toast(FIT.on?'Ajuste personal encendido':'Ajuste personal apagado');};
   $('lJ').onclick=shareJSON;$('lI').onclick=function(){$('lF').click();};
   $('lF').onchange=function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var n=importJSON(String(rd.result));toast(n<0?'El archivo no es una bitácora válida':n?n+' registro'+(n>1?'s':'')+' importado'+(n>1?'s':''):'Nada nuevo que importar');renderL();};rd.readAsText(f);this.value='';};
-  Array.prototype.forEach.call(e.querySelectorAll('[data-d]'),function(b){b.onclick=function(){if(!confirm('¿Borrar este registro?'))return;LOG=LOG.filter(function(r){return String(r.id)!==b.dataset.d;});store('oro.log',LOG);if(fotoMod()&&fotoMod().borrarLog)fotoMod().borrarLog(b.dataset.d);rebuildAll();};});
+  Array.prototype.forEach.call(e.querySelectorAll('[data-d]'),function(b){b.onclick=function(){if(!confirm('¿Borrar este registro?'))return;LOG=LOG.filter(function(r){return String(r.id)!==b.dataset.d;});store('oro.log',LOG);if(CAM)CAM.borrarFoto(b.dataset.d);if(fotoMod()&&fotoMod().borrarLog)fotoMod().borrarLog(b.dataset.d);rebuildAll();};});
   Array.prototype.forEach.call(e.querySelectorAll('[data-g]'),function(b){b.onclick=function(){var r=LOG.filter(function(r){return String(r.id)===b.dataset.g;})[0];if(r&&r.lat==null)toast('Este registro no tiene ubicación');else if(r){setTab('');st.follow=false;updLoc();goTo(r.lat,r.lon,Math.max(st.z,15));}};});}
 
-function addDlg(at){var sel='fino',src=at===st.pos?'tu ubicación (±'+Math.round(at.acc)+' m)':'el punto marcado';
+function addDlg(at){if(CAM){CAM.registro(at,TP);return;}var sel='fino',src=at===st.pos?'tu ubicación (±'+Math.round(at.acc)+' m)':'el punto marcado';
   var h='<h2>Nuevo registro</h2><p class="lead">En '+src+' · '+at.lat.toFixed(5)+', '+at.lon.toFixed(5)+'</p><div class="tp">';
   TP.forEach(function(t){h+='<button data-k="'+t[0]+'"'+(t[0]===sel?' class="on"':'')+'><span class="dot" style="background:'+t[2]+'"></span>'+t[1]+'</button>';});
   h+='</div><textarea id="aN" placeholder="Nota: cuántas chispas, profundidad, tipo de roca…"></textarea><div class="btns"><button class="btn" id="aX">Cancelar</button><button class="btn pri" id="aS">'+ic('check')+'Guardar</button></div>';

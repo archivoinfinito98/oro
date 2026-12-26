@@ -1,0 +1,21 @@
+/* Herramientas de campo · Buscador de oro */
+.cp-v{padding:4px 0 10px}.cp-v>b{display:block;font-size:14px;padding:4px 0 6px}
+.cp-v>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cp-v button{min-height:58px;padding:8px 10px;border-radius:12px;background:var(--paper2);color:var(--ink);text-align:left;font-weight:800;font-size:14px;line-height:1.2}
+.cp-v button small{display:block;font-weight:500;font-size:12px;line-height:1.25;color:var(--muted);margin-top:2px}
+.cp-v button.on{background:var(--chrome);color:#fff}.cp-v button.on small{color:#d8d2c4}
+.cp-l{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+.cp-l input{display:block;width:100%;min-height:46px;margin-top:6px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+.cp-2{display:flex;gap:10px}.cp-2>*{flex:1 1 0;min-width:0}.cp-l[hidden]{display:none}
+.cp-s{display:flex;flex-wrap:wrap;gap:6px}
+.cp-s button{flex:1 1 auto;min-height:46px;padding:0 10px;border-radius:12px;background:var(--paper2);color:var(--ink);font-weight:700;font-size:14px}
+.cp-s button.on{background:var(--chrome);color:#fff}
+.cp-n{font-size:13px!important;color:var(--muted);margin:8px 0}
+.cp-f{display:block;width:84px;height:84px;object-fit:cover;border-radius:10px;margin-top:6px}
+.cp-p{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:8px}
+#mbox h3{font-size:16px;margin:18px 0 4px}
+#cpNav{position:fixed;left:10px;bottom:calc(var(--nav) + var(--sb) + 84px);max-width:calc(100vw - 90px);display:flex;align-items:center;gap:10px;padding:8px 6px 8px 14px;border-radius:16px;background:var(--chrome);color:#fff;box-shadow:var(--shadow);z-index:4;font-size:14px;line-height:1.25}
+#cpNav[hidden]{display:none}#cpNav svg{width:26px;height:26px;color:var(--gold);flex:none}#cpNav b{display:block;font-size:15px}
+#cpNav button{width:44px;height:44px;color:#fff;font-size:18px;flex:none}
+.perm{display:flex;gap:10px;padding:10px 12px;border-radius:12px;margin:10px 0 4px;font-size:15px;line-height:1.35}
+.perm b{display:block}.perm.no{background:var(--danger-soft);color:var(--danger)}.perm.ojo{background:#fff1d6;color:#6b4300}.perm.si{background:#e3f3e4;color:#1b5e20}
