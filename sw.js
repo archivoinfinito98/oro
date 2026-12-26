@@ -6,7 +6,7 @@
    Al actualizar la app, las regiones ya descargadas pasan a la copia nueva: no se pierden aunque no haya señal.
    Regiones en otro servidor: build.py mete aquí sus direcciones ("base" de regiones.js) en BASES; esas URLs se tratan
    igual que r/<id>/ (los scripts llegan "opacos" y también se guardan; las imágenes se piden con CORS). */
-const APP = 'oro-app-v21';
+const APP = 'oro-app-v22';
 const DIST = 'oro-regiones-v1';
 const TILES = 'oro-tiles-v1';
 const BASES = [];
