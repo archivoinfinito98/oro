@@ -337,7 +337,7 @@ P: [["Tijuana", 32.5149, -117.0382], ["Tecate", 32.5722, -116.6267], ["Mexicali"
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id);};
-var RAD=Math.PI/180,VER='6.4.1';
+var RAD=Math.PI/180,VER='6.5';
 function ic(n,cls){return'<svg class="i'+(cls?' '+cls:'')+'" aria-hidden="true"><use href="#i-'+n+'"/></svg>';}
 
 /* ---------- regiones ----------
@@ -451,6 +451,14 @@ function campoInit(){var M=window.Campo;if(!M||CAM)return;CAM=M;
     guardar:function(at,r){var i=cellAt(at.lat,at.lon),id=Date.now(),o={id:id,t:new Date().toISOString(),lat:+at.lat.toFixed(6),lon:+at.lon.toFixed(6),acc:at.acc==null?null:at.acc,lv:i<0?'':LEV[i],r:REG.id};for(var k in r)o[k]=r[k];LOG.push(o);store('oro.log',LOG);rebuildAll();return id;}});
   $('bCam').onclick=function(){showLay(false);M.panel();};if(cfg('vista1',0)!==1){setCfg('vista1',1);M.vista('buscar');}redraw();}
 setTimeout(function(){var c=document.createElement('link');c.rel='stylesheet';c.href='campo.css';document.head.appendChild(c);loadScript('campo.js',campoInit);},0);
+/* hoja de salida y pepitas reportadas (salida.js v1.0, v6.5) */
+var SAL=null;
+function salidaInit(){var M=window.Salida;if(!M||SAL)return;SAL=M;
+  M.init({region:function(){return REG;},script:function(id,f,cb){loadScript(rbase(id)+f,function(ok){var g='SALIDA_'+gname(id),o=ok?window[g]:null;window[g]=undefined;cb(o);});},redraw:redraw,toast:toast,modal:modal,cerrar:closeModal,ic:ic,label:label,sx:sx,sy:sy,z:function(){return st.z;},capa:function(){return st.pep;},aviso:caution,
+    distrito:function(a,o){var d=distAt(a,o);return d?{id:d.id,n:d.n,ok:offIs(d)}:null;},guardaDistrito:offSave,
+    lugares:function(a,o,k){return BEST.filter(function(t){return t.rank&&dist(a,o,t.lat,t.lon)<=k;}).sort(function(x,y){return x.rank-y.rank;}).slice(0,6);},
+    ficha:function(a,o,t){st.follow=false;updLoc();goTo(a,o,Math.max(14,st.z));select(a,o,null,null,t||null);}});redraw();}
+setTimeout(function(){var c=document.createElement('link');c.rel='stylesheet';c.href='salida.css';document.head.appendChild(c);loadScript('salida.js',salidaInit);},0);
 /* respuesta corta a "¿Puedo buscar aquí?" con los mismos datos de la ficha */
 function permiso(mk,US,pub,bad,lm){var c,t;if(bad){c='no';t='No. Es zona de peligro o con desechos tóxicos.';}
   else if(mk===2){c='no';t='No. Es un área cerrada o protegida.';}
@@ -512,7 +520,8 @@ var CREDITOS=[['Servicio Geológico Mexicano (SGM), GeoInfoMex','minas, prospect
   ['BLM MLRS, Mining Claims','claims mineros activos y cerrados, ubicados por cuarto de sección (Estados Unidos)','https://nlsdbpubgis.blm.gov/arcgis/rest/services/Mining_Claims/MiningClaims/MapServer'],
   ['EPA de Estados Unidos','sitios de mina contaminados (Superfund) y sus contornos aproximados','https://www.epa.gov/superfund'],
   ['Copernicus / Sentinel-2 (ESA)','imágenes para revisar lugares desde el aire, vía Earth Search','https://www.copernicus.eu/'],
-  ['Open-Meteo','lluvia diaria (archivo ERA5 y pronóstico), licencia CC BY 4.0','https://open-meteo.com/'],
+  ['Secretaría de Salud','hospitales, catálogo CLUES 2024, publicado por SEMARNAT','https://www.gob.mx/salud'],
+  ['Open-Meteo','clima y lluvia diaria (archivo ERA5 y pronóstico), licencia CC BY 4.0','https://open-meteo.com/'],
   ['Mapzen / AWS Terrain Tiles','elevación SRTM para el relieve sombreado y el 3D','https://registry.opendata.aws/terrain-tiles/'],
   ['OpenStreetMap','mapa de calles © colaboradores de OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright']];
 function updAttr(){var mx=REG&&REG.pais==='MX';$('attrOsm').hidden=!st.base;$('attrSgm').hidden=!mx;$('attr').hidden=!st.base&&!mx;}
@@ -682,7 +691,7 @@ D=G.D;LON0=D.LON0;LAT0=D.LAT0;DD=D.DD;NX=D.NX;NY=D.NY;N=G.N;
   G.MEJ.L.forEach(function(e){e.warn=e.warn?caution(e.lat,e.lon):'';});
   if(!G.ZON)G.ZON=buildZones();if(!G.heat){G.heat=mkLayer(function(i){return SEM[sem(LEV[i])].c;});G.concL=mkLayer(function(i){return MSK[i]===1?[40,40,46]:null;});
     G.anpL=mkLayer(function(i){return MSK[i]===2?[20,110,60]:null;});G.pubL=PUBL?mkLayer(function(i){return PUBL[i]===1&&MSK[i]===0?[30,150,70]:null;}):null;G.EDGES=buildEdges();G.plaL=G.PLA?mkLayer(function(i){var c=G.PLA[i];return c===3?[0,95,86]:c===2?[0,137,123]:c===1?[77,182,172]:null;}):null;}
-  ZON=G.ZON;heat=G.heat;concL=G.concL;anpL=G.anpL;pubL=G.pubL;EDGES=G.EDGES;HIST=G.HIST||[];loadHist(id);loadAereo(id);BAR=G.BAR||[];loadBar(id);VET=G.VET||null;loadVet(id);BAJ=null;if($('bajP'))$('bajP').hidden=true;FUE=G.FUE||[];loadFuente(id);}
+  ZON=G.ZON;heat=G.heat;concL=G.concL;anpL=G.anpL;pubL=G.pubL;EDGES=G.EDGES;HIST=G.HIST||[];loadHist(id);loadAereo(id);BAR=G.BAR||[];loadBar(id);VET=G.VET||null;loadVet(id);if(SAL)setTimeout(SAL.region,0);BAJ=null;if($('bajP'))$('bajP').hidden=true;FUE=G.FUE||[];loadFuente(id);}
 /* ---------- historia (v6) ----------
    r/<región>/historia.js = window.HISTORIA_<REGIÓN> = [[lat,lon,nombre,tipo,periodo,descripcion,fuente,url,incertidumbre_km,nuevo],...]
    Solo se pide si regiones.js trae historia:true (build.py lo pone cuando el archivo existe): sin archivo no hay capa ni error. */
@@ -1109,7 +1118,7 @@ buildBest();
 /* ---------- estado y proyección ---------- */
 var cv=$('map'),ctx=cv.getContext('2d');
 var st={lon:LON0+NX*DD/2,lat:LAT0+NY*DD/2,z:9,W:0,H:0,dpr:1,pos:null,compass:null,follow:false,sel:null,tgt:-1,
-  min:cfg('min',4),base:cfg('base',true),mines:cfg('mines',true),vet:cfg('vet',true),stars:cfg('stars',true),picks:cfg('picks',true),shade:cfg('shade',true),streams:cfg('streams',true),traps:cfg('traps',true),alt:cfg('alt',true),pub:cfg('pub',true),selCue:-1,smp:cfg('smp',true),trk:cfg('trk',true),heat:cfg('heat',true),trab:cfg('trab',true),hist:cfg('hist',true),fuente:cfg('fuente',true),histNew:cfg('histNew',false),rain:cfg('rain',true),tab:'',zp:'rec',zs:'score',zf:{nueva:false,n5:false,seg:false,veta:false,placer:false,ppb:false,noconc:false},gps:false,claims:cfg('claims',true),pla:cfg('pla',false),bar:cfg('bar',false),noClm:cfg('noClm',false)};
+  min:cfg('min',4),base:cfg('base',true),mines:cfg('mines',true),vet:cfg('vet',true),pep:cfg('pep',true),stars:cfg('stars',true),picks:cfg('picks',true),shade:cfg('shade',true),streams:cfg('streams',true),traps:cfg('traps',true),alt:cfg('alt',true),pub:cfg('pub',true),selCue:-1,smp:cfg('smp',true),trk:cfg('trk',true),heat:cfg('heat',true),trab:cfg('trab',true),hist:cfg('hist',true),fuente:cfg('fuente',true),histNew:cfg('histNew',false),rain:cfg('rain',true),tab:'',zp:'rec',zs:'score',zf:{nueva:false,n5:false,seg:false,veta:false,placer:false,ppb:false,noconc:false},gps:false,claims:cfg('claims',true),pla:cfg('pla',false),bar:cfg('bar',false),noClm:cfg('noClm',false)};
 setTimeout(function(){if(REG){loadBar(REG.id);loadVet(REG.id);}},0);
 function S(){return 256*Math.pow(2,st.z);}
 function wx(lon){return(lon+180)/360*S();}
@@ -1254,7 +1263,7 @@ function draw(){
     if(st.z>=12.5)label(pk.n,px,py-38,'#1a1a17',11,'center');}}
   if(st.trk&&TRK.length>1){ctx.beginPath();for(i=0;i<TRK.length;i++){px=sx(TRK[i][1]);py=sy(TRK[i][0]);if(i&&dist(TRK[i-1][0],TRK[i-1][1],TRK[i][0],TRK[i][1])<0.3)ctx.lineTo(px,py);else ctx.moveTo(px,py);}
     ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(26,115,232,.7)';ctx.stroke();}
-  drawBajK();if(CAM)CAM.draw(ctx,W,H);
+  if(SAL)SAL.draw(ctx);drawBajK();if(CAM)CAM.draw(ctx,W,H);
   for(i=0;i<LOG.length;i++){var r=LOG[i],t=tp(r.k);if(r.lat==null)continue;px=sx(r.lon);py=sy(r.lat);if(px<-20||py<-20||px>W+20||py>H+20)continue;
     ctx.beginPath();ctx.rect(px-6,py-6,12,12);ctx.fillStyle=t[2];ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();}
   drawBars(W,H);
@@ -1313,6 +1322,7 @@ function tap(x,y){if(st.tab){setTab('');return;}if(!$('lay').hidden){showLay(fal
   if(CBT&&CBT.tap(x,y))return;
   if(BAJ&&st.z>=12){for(var kb=0;kb<BAJ.K.length;kb++){var tb0=BAJ.K[kb].t;if(Math.hypot(sx(tb0.lon)-x,sy(tb0.lat)-y)<18){select(tb0.lat,tb0.lon,null,null,tb0);return;}}}
   if(st.traps&&REL&&st.z>=7.5){var bb=20,bk=null;for(var q6=0;q6<BEST.length;q6++){if(st.noClm&&BEST[q6].cx)continue;var d6=Math.hypot(sx(BEST[q6].lon)-x,sy(BEST[q6].lat)-y);if(d6<bb){bb=d6;bk=BEST[q6];}}if(bk){select(bk.lat,bk.lon,null,null,bk);return;}}
+  if(SAL&&SAL.tap(x,y))return;
   if(st.picks&&st.z>=10){var bp=24,pk0=null;for(var q=0;q<PICK.length;q++){var pk=PICK[q],dq=Math.hypot(sx(pk.lon)-x,sy(pk.lat)-(y+23));if(dq<bp){bp=dq;pk0=pk;}}
     if(pk0){select(pk0.lat,pk0.lon,null,pk0);return;}}
   if(st.hist&&HIST.length&&st.z>=8){if(st.z<11){var bc0=22,ck0=null;for(var qc=0;qc<HCL.length;qc++){var dc0=Math.hypot(HCL[qc].x-x,HCL[qc].y-y);if(dc0<bc0){bc0=dc0;ck0=HCL[qc];}}
@@ -1410,7 +1420,7 @@ function select(lat,lon,z,pk,tr,cu,al,ex){st.sel={lat:lat,lon:lon};if(!cu)st.sel
   if(CBT&&CBT.activo())h+=CBT.ficha(lat,lon);
   /* 4. acciones */
   var noGo=(hs&&hs.land.k==='cerrado')||!!bz||(ba&&mk===2);   /* zona cerrada o municipio sin detector: sin botón de ir */
-  h+='<div class="btns">'+(noGo?'<span class="btn" style="opacity:.55">'+ic('warn')+(bz?'Peligro: no ir':'Zona cerrada: no ir')+'</span>':'<a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">'+ic('nav')+'Cómo llegar</a>')+'<button class="btn" id="pR">'+ic('edit')+'Registrar aquí</button></div>'+(CAM&&!noGo?'<div class="btns" style="margin-top:8px"><button class="btn" id="pGu">'+ic('compass')+'Guiarme a pie</button><button class="btn" id="pHe">'+ic('compass')+'Carriles y batea aquí</button></div>':'');
+  h+='<div class="btns">'+(noGo?'<span class="btn" style="opacity:.55">'+ic('warn')+(bz?'Peligro: no ir':'Zona cerrada: no ir')+'</span>':'<a class="btn pri" target="_blank" rel="noopener" href="'+gmDir(lat,lon)+'">'+ic('nav')+'Cómo llegar</a>')+'<button class="btn" id="pR">'+ic('edit')+'Registrar aquí</button></div>'+(CAM&&!noGo?'<div class="btns" style="margin-top:8px"><button class="btn" id="pGu">'+ic('compass')+'Guiarme a pie</button><button class="btn" id="pHe">'+ic('compass')+'Carriles y batea aquí</button></div>':'')+(SAL&&!noGo?'<div class="btns" style="margin-top:8px"><button class="btn" id="pSal">'+ic('sun')+'Hoja de salida: clima, luz y hospital</button></div>':'');
   h+='<div class="btns" style="margin-top:8px"><button class="btn" id="p3d">'+ic('3d')+'Ver en 3D</button><a class="btn" target="_blank" rel="noopener" href="'+gmSat(lat,lon)+'">'+ic('sat')+'Satélite</a>'+fotoBtn(lat,lon,'ficha')+'</div>';
   var fn=FUE.length?nearest(FUE,lat,lon):{o:null};if(fn.o&&fn.d<3)h+=note('info','gold','<b>De dónde viene el oro:</b> '+esc(fn.o.txt)+(fn.o.km2?' (cuenca de '+fn.o.km2+' km²)':'')+'.');
 
@@ -1440,7 +1450,7 @@ function select(lat,lon,z,pk,tr,cu,al,ex){st.sel={lat:lat,lon:lon};if(!cu)st.sel
   if(CBT)CBT.cerrar();
   var pop=$('pop'),same=!pop.hidden&&pop.dataset.at===lat.toFixed(5)+','+lon.toFixed(5),wasOpen=same?Array.prototype.map.call(pop.querySelectorAll('details.det'),function(d){return d.open;}):null,sc0=same?pop.scrollTop:0;
   pop.innerHTML=h;pop.hidden=false;pop.dataset.at=lat.toFixed(5)+','+lon.toFixed(5);if(wasOpen)Array.prototype.forEach.call(pop.querySelectorAll('details.det'),function(d,i){if(wasOpen[i])d.open=true;});pop.scrollTop=sc0;$('bAdd').hidden=true;$('fabs').hidden=true;showLay(false);
-  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};$('p3d').onclick=open3D;if($('bajB'))bajFicha(lat,lon,tr);if($('pGu'))$('pGu').onclick=function(){var q=st.sel,n=ttl.replace(/<[^>]*>/g,'');unselect();CAM.guiar(q.lat,q.lon,n);};if($('pHe'))$('pHe').onclick=function(){CAM.panel();};if($('pVet'))$('pVet').onclick=function(){var a=+this.dataset.a,o=+this.dataset.o;st.follow=false;updLoc();goTo(a,o,Math.max(15,st.z));select(a,o);};bindFoto(pop);if($('pReg'))$('pReg').onclick=function(){var o=oreg;unselect();setRegion(o.id,{keepView:true,explicit:true},function(ok){if(ok)select(lat,lon);});};redraw();}
+  $('pX').onclick=unselect;$('pR').onclick=function(){addDlg(st.sel);};$('p3d').onclick=open3D;if($('bajB'))bajFicha(lat,lon,tr);if($('pGu'))$('pGu').onclick=function(){var q=st.sel,n=ttl.replace(/<[^>]*>/g,'');unselect();CAM.guiar(q.lat,q.lon,n);};if($('pHe'))$('pHe').onclick=function(){CAM.panel();};if($('pSal'))$('pSal').onclick=function(){SAL.hoja(st.sel.lat,st.sel.lon,ttl.replace(/<[^>]*>/g,''));};if($('pVet'))$('pVet').onclick=function(){var a=+this.dataset.a,o=+this.dataset.o;st.follow=false;updLoc();goTo(a,o,Math.max(15,st.z));select(a,o);};bindFoto(pop);if($('pReg'))$('pReg').onclick=function(){var o=oreg;unselect();setRegion(o.id,{keepView:true,explicit:true},function(ok){if(ok)select(lat,lon);});};redraw();}
 function unselect(){st.sel=null;st.selCue=-1;$('pop').hidden=true;$('bAdd').hidden=false;$('fabs').hidden=false;redraw();}
 
 /* ---------- vista 3D ---------- */
@@ -1555,9 +1565,9 @@ $('bAdd').onclick=function(){if(st.pos)addDlg(st.pos);else toast('Activa tu ubic
 $('bLay').onclick=function(){showLay($('lay').hidden);};
 
 /* panel de capas (compartido con "Más") */
-var LAYERS=[['heat','Probabilidad de oro','Celdas de 500 m: alta, media o baja'],['shade','Relieve sombreado','Necesita internet la primera vez'],['base','Mapa de calles','Necesita internet la primera vez'],['claims','',''],['pla','Placer reclamado antes','Verde azulado: hubo claims de placer y hoy no hay activo; tierra BLM/USFS abierta'],['streams','Arroyos calculados','Naranja: donde la crecida pierde fuerza'],['traps','Trampas y mejores lugares',''],['trab','Trabajos viejos','Catas, pozos, zanjas y terreros vistos en el LiDAR'],['hist','Historia','Sitios de documentos antiguos, con su incertidumbre'],['rain','Lluvia reciente','Open-Meteo: después de una crecida suben las trampas t y q'],['fuente','De dónde viene el oro','Química por cuenca: qué arroyo trae el oro'],['picks','Puntos de Claude',''],['stars','Zonas recomendadas',''],['mines','Minas registradas',''],['vet','Vetas y minas viejas','Rosa fuerte. México: vetas y roca alterada del SGM. EUA: túneles, pozos y catas del USGS'],['smp','Arroyos con oro medido','10 ppb o más'],['bar','Oro medido en barrenos','Rojo: puede servir para detector; naranja: quizá; gris: no sirve, está hondo o muy fino'],['trk','Mi recorrido','Se graba con el GPS']];
+var LAYERS=[['heat','Probabilidad de oro','Celdas de 500 m: alta, media o baja'],['shade','Relieve sombreado','Necesita internet la primera vez'],['base','Mapa de calles','Necesita internet la primera vez'],['claims','',''],['pla','Placer reclamado antes','Verde azulado: hubo claims de placer y hoy no hay activo; tierra BLM/USFS abierta'],['streams','Arroyos calculados','Naranja: donde la crecida pierde fuerza'],['traps','Trampas y mejores lugares',''],['trab','Trabajos viejos','Catas, pozos, zanjas y terreros vistos en el LiDAR'],['hist','Historia','Sitios de documentos antiguos, con su incertidumbre'],['rain','Lluvia reciente','Open-Meteo: después de una crecida suben las trampas t y q'],['fuente','De dónde viene el oro','Química por cuenca: qué arroyo trae el oro'],['picks','Puntos de Claude',''],['stars','Zonas recomendadas',''],['mines','Minas registradas',''],['vet','Vetas y minas viejas','Rosa fuerte. México: vetas y roca alterada del SGM. EUA: túneles, pozos y catas del USGS'],['pep','Pepitas reportadas','Documentos antiguos; el círculo es lo que puede fallar el punto'],['smp','Arroyos con oro medido','10 ppb o más'],['bar','Oro medido en barrenos','Rojo: puede servir para detector; naranja: quizá; gris: no sirve, está hondo o muy fino'],['trk','Mi recorrido','Se graba con el GPS']];
 function layHTML(){var h='<button class="regb wide" data-reg="1"><span>Región: <b>'+esc(REG.nombre)+'</b></span>'+ic('chev')+'</button>';
-  LAYERS.forEach(function(l){if(l[0]==='picks'&&!PICK.length)return;if(l[0]==='trab'&&!DIST.some(function(d){return d.trab;}))return;if(l[0]==='hist'&&!REG.historia)return;if(l[0]==='fuente'&&!REG.fuente)return;if(l[0]==='pla'&&!RG[REG.id].PLA)return;if(l[0]==='bar'&&!REG.barrenos)return;if(l[0]==='vet'&&!(REG.vetas||REG.labores))return;if(l[0]==='claims'){if(!REG.lim)return;l=['claims',REG.pais==='US'?'Claims activos':'Concesiones mineras',(REG.pais==='US'?'Veta en gris, placer en ocre; registro del BLM al ':'Línea exacta dentro de los distritos; registro ')+REG.lim.fecha];}
+  LAYERS.forEach(function(l){if(l[0]==='picks'&&!PICK.length)return;if(l[0]==='trab'&&!DIST.some(function(d){return d.trab;}))return;if(l[0]==='hist'&&!REG.historia)return;if(l[0]==='fuente'&&!REG.fuente)return;if(l[0]==='pla'&&!RG[REG.id].PLA)return;if(l[0]==='bar'&&!REG.barrenos)return;if(l[0]==='vet'&&!(REG.vetas||REG.labores))return;if(l[0]==='pep'&&!REG.salida)return;if(l[0]==='claims'){if(!REG.lim)return;l=['claims',REG.pais==='US'?'Claims activos':'Concesiones mineras',(REG.pais==='US'?'Veta en gris, placer en ocre; registro del BLM al ':'Línea exacta dentro de los distritos; registro ')+REG.lim.fecha];}
     h+='<button class="tg'+(st[l[0]]?' on':'')+'" data-l="'+l[0]+'"><span>'+l[1]+(l[2]?'<small>'+l[2]+'</small>':'')+'</span><i></i></button>';
     if(l[0]==='hist'&&st.hist)h+='<button class="tg sub'+(st.histNew?' on':'')+'" data-l="histNew"><span>Solo sitios nuevos<small>Los que no están en las bases de minas</small></span><i></i></button>';
     if(l[0]==='heat'&&pubL)h+='<button class="tg'+(st.pub?' on':'')+'" data-l="pub"><span>Tierra pública (BLM / USFS)<small>Verde: suele permitir batea y detector; confirma las reglas locales</small></span><i></i></button>';});return h;}
@@ -1594,7 +1604,7 @@ function flyToDistrict(id){var d=DBY[id];if(!d)return;var b=d.box,zw=Math.log(st
    Pide por el service worker todos los archivos del distrito y los de la región que usa la ficha, y comprueba uno por uno que quedaron guardados. */
 function offOk(){return'caches'in window&&'serviceWorker'in navigator&&!!navigator.serviceWorker.controller;}
 function offFiles(d){var r=REG,b=rbase(r.id),a=['distritos.js','mejores.js','arroyos60.js',explF(r)],q=d.v?'?v='+d.v:'',p='d'+d.id+'/';if(r.id!=='bc')a.push('data.js');
-  [['historia','historia.js'],['aereo','aereo.js'],['barrenos','barrenos.js'],['cobertura','cobertura.js'],['fuente','fuente.js'],['zonas','zonas.js'],['vetas','vetas.js'],['labores','labores.js'],['bajadas','bajadas.js']].forEach(function(x){if(r[x[0]])a.push(x[1]);});
+  [['historia','historia.js'],['aereo','aereo.js'],['barrenos','barrenos.js'],['cobertura','cobertura.js'],['fuente','fuente.js'],['zonas','zonas.js'],['vetas','vetas.js'],['labores','labores.js'],['bajadas','bajadas.js'],['salida','salida.js']].forEach(function(x){if(r[x[0]])a.push(x[1]);});
   if(d.rel)a.push(p+'relieve.js'+q,p+'sombra.jpg'+q);if(d.alt)a.push(p+'alteracion.js'+q,p+'alteracion.png'+q);if(d.lim)a.push(p+'claims.js');if(d.trab)a.push(p+'trabajos.js');
   a=a.map(function(f){return b+f;});['regiones.js','legal.js','zonas_mun.js','seguridad.js'].forEach(function(f){var k={'legal.js':'legal','zonas_mun.js':'zonas','seguridad.js':'seguridad'}[f];if(!k||EXTRAS[k])a.push(f);});return a;}
 function offIs(d){var o=cfg('off',{})[REG.id];return!!o&&o[d.id]===(d.v||'1');}
@@ -1791,6 +1801,7 @@ function legend(){function sw(inner){return'<svg viewBox="0 0 30 22" aria-hidden
   if(DIST.some(function(d){return d.trab;}))rows.push([trbSVG('cata',true),'<b>Trabajo viejo</b> (LiDAR): cata ● · pozo ■ · zanja ▬ · terrero ◠. Café oscuro = confirmado, arena = probable'],[trbSVG('terrero',false),'Terrero probable (lo que tiraron los mineros viejos: revísalo con detector)']);
   if(REG.historia)rows.push([sw('<path d="M10 20V4M10 4l11 4-11 4" fill="#8e24aa" stroke="#fff"/><circle cx="18" cy="12" r="9" fill="none" stroke="#8e24aa" stroke-dasharray="3 3"/>'),'<b>Sitio histórico</b> (documentos): morado = nuevo, café = ya registrado; el círculo punteado es la incertidumbre']);
   if(REG.vetas)rows.push([sw('<path d="M3 18L27 4" stroke="#c2185b" stroke-width="3.6"/>'),'<b>Veta</b> dibujada por geólogos del SGM; punteada = inferida. No dice si trae oro'],[sw('<circle cx="15" cy="11" r="9" fill="none" stroke="#c2185b" stroke-width="2.2" stroke-dasharray="5 3"/><path d="M15 7l4 4-4 4-4-4z" fill="#1a1a17" stroke="#ffd54a"/>'),'<b>Busca la veta aquí</b>: '+VET_R+' m alrededor de una veta de oro registrada. El punto es aproximado'],[sw('<rect x="3" y="3" width="24" height="16" rx="4" fill="rgba(194,24,91,.12)" stroke="#c2185b" stroke-width="1.8" stroke-dasharray="2 4"/>'),'<b>Roca alterada</b> marcada por el SGM: cuarzo u óxido, buena para buscar vetas']);
+  if(REG.salida)rows.push([sw('<circle cx="15" cy="11" r="9.5" fill="#ffc10733" stroke="#b57900" stroke-width="2" stroke-dasharray="4 3"/><circle cx="15" cy="11" r="4.5" fill="#ffc107" stroke="#6b4300" stroke-width="1.5"/>'),'<b>Pepitas reportadas</b> en documentos antiguos. El círculo es lo que puede fallar el punto']);
   if(REG.bajadas)rows.push([sw('<path d="M4 4c6 2 4 8 10 9s8 4 13 5" fill="none" stroke="#fff" stroke-width="7"/><path d="M4 4c6 2 4 8 10 9s8 4 13 5" fill="none" stroke="#e65100" stroke-width="4"/>'),'<b>Camino del oro</b>: por dónde baja el agua desde la veta que tocaste. Más fuerte cerca de la veta; los números son dónde probar']);
   if(REG.labores)rows.push([sw('<rect x="2" y="7" width="7" height="7" fill="#c2185b"/><path d="M12 14a4.500 4.500 0 0 1 9 0z" fill="#c2185b"/><path d="M23 8l5 6M28 8l-5 6" stroke="#c2185b" stroke-width="2"/>'),'<b>Minas viejas</b>: cuadro = pozo, media luna = túnel, cruz = cata. No entres']);
   rows.push([sw('<rect x="2" y="4" width="26" height="14" rx="7" fill="#1565c0"/><path d="M9 8l-1 3M14 8l-1 3M19 8l-1 3" stroke="#bbdefb" stroke-width="1.5"/>'),'<b>Lluvia reciente</b> (chip abajo a la izquierda): azul = crecida; toca para ver los 30 días']);
@@ -1880,7 +1891,7 @@ function iaDlg(){var r=REG,G=RG[r.id],ia=r.ia||{},rows=[];
   row('ajuste','Ajuste personal (bitácora que aprende)',FIT.model?'activa':'esperando registros',FIT.model?FIT.n+' registros':FIT.msg);
   row('fuente','De dónde viene el oro (química por cuenca)',FUE.length?'activa':r.fuente?'cargando':'en construcción',FUE.length?FUE.length+' cuencas':'');
   if(r.aereo)row('aereo','Revisión aérea de los mejores lugares','ayuda',r.aereo+' lugares descritos; sirvió para quitar tajos, casas y cultivos, no para saber dónde hay más oro');
-  if(r.vetas)row('vetas','Vetas y roca alterada del SGM (1:50,000)','ayuda',r.vetas+' líneas de veta y '+(r.zveta||0)+' zonas; no suman puntos');if(r.bajadas)row('bajadas','Camino del oro desde cada veta (relieve)','ayuda',r.bajadas+' vetas; sigue el agua, no suma puntos');if(r.labores)row('labores','Túneles, pozos y catas del USGS','ayuda',r.labores.toLocaleString('es-MX')+' a menos de 1 km de una mina de oro; no suman puntos');
+  if(r.vetas)row('vetas','Vetas y roca alterada del SGM (1:50,000)','ayuda',r.vetas+' líneas de veta y '+(r.zveta||0)+' zonas; no suman puntos');if(r.salida)row('salida','Pepitas reportadas y hospitales','ayuda',r.salida+(r.salida===1?' reporte':' reportes')+'; no suman puntos');if(r.bajadas)row('bajadas','Camino del oro desde cada veta (relieve)','ayuda',r.bajadas+' vetas; sigue el agua, no suma puntos');if(r.labores)row('labores','Túneles, pozos y catas del USGS','ayuda',r.labores.toLocaleString('es-MX')+' a menos de 1 km de una mina de oro; no suman puntos');
   if(r.barrenos)row('barrenos','Oro medido en barrenos (leído de informes)','activa',r.barrenos+' puntos; la capa viene apagada');
   row('foto','Foto de la roca',fotoMod()?'ayuda':'en construcción',fotoMod()?'ayuda con medidas de color, no identifica minerales · funciona sin internet':'');
   row('foto_ia','IA que reconoce rocas dentro del teléfono','no aportó','se probó y acertó menos de la mitad de las veces: no se incluye');

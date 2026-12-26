@@ -15,9 +15,9 @@ function mas(la,lo,x,y){return[la+y/111200,lo+x/(111200*Math.cos(la*RAD))];}   /
 
 /* ---------- vistas rápidas: cada una prende y apaga las capas de una vez ---------- */
 var VIS={
-  buscar:{t:'Dónde buscar',d:'Lugares, vetas, arroyos y concesiones',on:['heat','base','shade','claims','streams','traps','mines','vet','trk']},
-  vetas:{t:'Vetas y minas',d:'Vetas, minas viejas e historia',on:['base','shade','claims','mines','vet','trab','hist','trk']},
-  arroyos:{t:'Oro en arroyos',d:'Muestras con oro, arroyos y trampas',on:['base','shade','claims','streams','traps','smp','fuente','trk']},
+  buscar:{t:'Dónde buscar',d:'Lugares, vetas, arroyos y concesiones',on:['heat','base','shade','claims','streams','traps','mines','vet','pep','trk']},
+  vetas:{t:'Vetas y minas',d:'Vetas, minas viejas e historia',on:['base','shade','claims','mines','vet','trab','hist','pep','trk']},
+  arroyos:{t:'Oro en arroyos',d:'Muestras con oro, arroyos y trampas',on:['base','shade','claims','streams','traps','smp','fuente','pep','trk']},
   todo:{t:'Todo',d:'Todas las capas',on:null}};
 function vista(k){var v=VIS[k];if(!v)return;A.capas(v.on);store('oro.vista',k);A.redraw();}
 function vistaHTML(){var c=load('oro.vista','');return'<div class="cp-v"><b>¿Qué quieres ver?</b><div>'+Object.keys(VIS).map(function(k){return'<button data-cpv="'+k+'"'+(c===k?' class="on"':'')+'>'+VIS[k].t+'<small>'+VIS[k].d+'</small></button>';}).join('')+'</div></div>';}

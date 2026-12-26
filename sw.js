@@ -6,12 +6,12 @@
    Al actualizar la app, las regiones ya descargadas pasan a la copia nueva: no se pierden aunque no haya señal.
    Regiones en otro servidor: build.py mete aquí sus direcciones ("base" de regiones.js) en BASES; esas URLs se tratan
    igual que r/<id>/ (los scripts llegan "opacos" y también se guardan; las imágenes se piden con CORS). */
-const APP = 'oro-app-v20';
+const APP = 'oro-app-v21';
 const DIST = 'oro-regiones-v1';
 const TILES = 'oro-tiles-v1';
 const BASES = [];
 const SHELL = ['./', 'index.html', 'regiones.js', 'r/bc/distritos.js', 'r/bc/mejores.js', 'r/bc/arroyos60.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
-const OPCIONALES = ['foto_roca.js', 'foto_roca.css', 'cobertura_total.js', 'cobertura_total.css', 'campo.js', 'campo.css'];   // si no están, la instalación no falla
+const OPCIONALES = ['foto_roca.js', 'foto_roca.css', 'cobertura_total.js', 'cobertura_total.css', 'campo.js', 'campo.css', 'salida.js', 'salida.css'];   // si no están, la instalación no falla
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL).then(() => Promise.all(OPCIONALES.map(f => c.add(f).catch(() => {}))))).then(() => self.skipWaiting()));
