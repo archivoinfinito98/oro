@@ -1,0 +1,1 @@
+window.BARRENOS_CALIFORNIA_NORTE=[[40.9968,-120.8745,"HH26-001 (Hayden Hill)","barreno","Hayden Hill (Lassen)",1.05,31.9,6.0,37.9,0.8,"no","Oro fino a 6 m bajo un tajo viejo: 1.05 g/t en 31.9 m, y otro tramo más hondo. Terreno privado.","Four Nines Gold, página del proyecto, 2026, tabla de HH26-001","https://www.fourninesgold.ca/hayden-hill"]];

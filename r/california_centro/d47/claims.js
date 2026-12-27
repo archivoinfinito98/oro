@@ -1,0 +1,1 @@
+window.LIMITES_CALIFORNIA_CENTRO_D47={"F":"23 dic 2026","box":[-117.523,35.674,-117.407,35.815],"pad":1000.0,"P":[],"C":[],"Z":[["Naval Air Weapons Station China Lake","DOD","-6zobo,24q26,-5,24z,-8nq,0,0,-c9q,5zc,0,-5,kb,1dg,0,0,3cu,oq,0,k,154,c8,0,a,29y,c8,0,a,29y,c8,-14,0,iw"],["Great Falls Basin Wilderness Area","BLM","-6zmq6,24ros,ed,-4o,0,n1,-1zw,0,1,-7t,11s,-5k,7i,1e"]]};

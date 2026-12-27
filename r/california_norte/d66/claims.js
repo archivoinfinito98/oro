@@ -1,0 +1,1 @@
+window.LIMITES_CALIFORNIA_NORTE_D66={"F":"23 dic 2026","box":[-122.141,40.634,-121.965,40.799],"pad":1000.0,"P":[],"C":[],"Z":[["Bear Gulch Conservation Easement","SFW","-79hio,2feju,-3c,2i,-46,-1y,-8m,u,a,-3c,-2s,-1e,1e,-4q,1e,5a"]]};
