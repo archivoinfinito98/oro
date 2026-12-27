@@ -1,0 +1,5 @@
+.acc{margin:12px 0;padding:12px 14px;border:1.5px solid #9cc3e4;border-radius:12px;background:#f4f9fd;color:#1a1a17}
+.acc h3{margin:0 0 8px;font-size:17px}.acc ul{margin:10px 0;padding-left:18px}.acc li{margin:6px 0;line-height:1.4}
+.acc .perm{margin:0}.acc .btns{margin:10px 0}.acc .co{margin:8px 0 0}
+#accP{position:fixed;left:10px;bottom:calc(var(--nav) + var(--sb) + 22px);max-width:calc(100vw - 180px);display:flex;align-items:center;gap:4px;padding:4px 2px 4px 14px;border-radius:14px;background:#0d2c54;color:#fff;box-shadow:var(--shadow);z-index:4;font-size:13px;line-height:1.25}
+#accP[hidden]{display:none}#accP span{flex:1}#accP b{display:block;font-size:15px}#accP button{min-width:48px;min-height:48px;font-size:20px;color:#fff;background:transparent;border:0}
