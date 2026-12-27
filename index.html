@@ -339,7 +339,7 @@ P: [["Tijuana", 32.5149, -117.0382], ["Tecate", 32.5722, -116.6267], ["Mexicali"
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id);};
-var RAD=Math.PI/180,VER='6.8';
+var RAD=Math.PI/180,VER='6.9';
 function ic(n,cls){return'<svg class="i'+(cls?' '+cls:'')+'" aria-hidden="true"><use href="#i-'+n+'"/></svg>';}
 
 /* ---------- regiones ----------
@@ -1920,7 +1920,7 @@ function iaDlg(){var r=REG,G=RG[r.id],ia=r.ia||{},rows=[];
   row('ajuste','Ajuste personal (bitácora que aprende)',FIT.model?'activa':'esperando registros',FIT.model?FIT.n+' registros':FIT.msg);
   row('fuente','De dónde viene el oro (química por cuenca)',FUE.length?'activa':r.fuente?'cargando':'en construcción',FUE.length?FUE.length+' cuencas':'');
   if(r.aereo)row('aereo','Revisión aérea de los mejores lugares','ayuda',r.aereo+' lugares descritos; sirvió para quitar tajos, casas y cultivos, no para saber dónde hay más oro');
-  if(r.vetas)row('vetas','Vetas y roca alterada del SGM (1:50,000)','ayuda',r.vetas+' líneas de veta y '+(r.zveta||0)+' zonas; no suman puntos');if(r.salida)row('salida','Pepitas reportadas y hospitales','ayuda',r.salida+(r.salida===1?' reporte':' reportes')+'; no suman puntos');if(r.aster)row('aster','Minerales por satélite ASTER (NASA y METI de Japón)','activa','256 escenas de 2000 a 2006, vía Microsoft Planetary Computer. Suma al nivel del mapa; no se dibuja aparte');if(r.acceso)row('acceso','Cómo llegar: caminos y casas','ayuda','INEGI (Red Nacional de Caminos 2022), © OpenStreetMap, y casas detectadas por Google y Microsoft; '+r.acceso+' lugares, sin comprobar en campo');if(r.bajadas)row('bajadas','Camino del oro desde cada veta (relieve)','ayuda',r.bajadas+' vetas; sigue el agua, no suma puntos');if(r.labores)row('labores','Túneles, pozos y catas del USGS','ayuda',r.labores.toLocaleString('es-MX')+' a menos de 1 km de una mina de oro; no suman puntos');
+  if(r.vetas)row('vetas','Vetas y roca alterada del SGM (1:50,000)','ayuda',r.vetas+' líneas de veta y '+(r.zveta||0)+' zonas; no suman puntos');if(r.salida)row('salida','Pepitas reportadas y hospitales','ayuda',r.salida+(r.salida===1?' reporte':' reportes')+'; no suman puntos');if(r.aster)row('aster','Minerales por satélite ASTER (NASA y METI de Japón)','activa','256 escenas de 2000 a 2006, vía Microsoft Planetary Computer. Suma al nivel del mapa; no se dibuja aparte');if(r.acceso)row('acceso','Cómo llegar: caminos y casas','ayuda',(r.pais==='US'?'© OpenStreetMap, dueño del terreno según BLM y PAD-US':'INEGI (Red Nacional de Caminos 2022), © OpenStreetMap')+', y casas detectadas por Google y Microsoft; '+r.acceso+' lugares, sin comprobar en campo');if(r.bajadas)row('bajadas','Camino del oro desde cada veta (relieve)','ayuda',r.bajadas+' vetas; sigue el agua, no suma puntos');if(r.labores)row('labores','Túneles, pozos y catas del USGS','ayuda',r.labores.toLocaleString('es-MX')+' a menos de 1 km de una mina de oro; no suman puntos');
   if(r.barrenos)row('barrenos','Oro medido en barrenos (leído de informes)','activa',r.barrenos+' puntos; la capa viene apagada');
   row('foto','Foto de la roca',fotoMod()?'ayuda':'en construcción',fotoMod()?'ayuda con medidas de color, no identifica minerales · funciona sin internet':'');
   row('foto_ia','IA que reconoce rocas dentro del teléfono','no aportó','se probó y acertó menos de la mitad de las veces: no se incluye');
